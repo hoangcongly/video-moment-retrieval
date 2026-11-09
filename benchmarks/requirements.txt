@@ -1,10 +1,11 @@
 # Install CPU PyTorch first if you do not need GPU support:
-#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 torch>=2.5
 open_clip_torch>=2.24
 numpy>=1.26
 pillow>=10.0
 onnx>=1.17
+onnxscript>=0.2
 onnxruntime>=1.20
 openvino>=2025.0
 nncf>=2.15
