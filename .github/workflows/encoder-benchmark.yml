@@ -1,0 +1,36 @@
+name: encoder-benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      images:
+        description: COCO val2017 images used for evaluation
+        default: "1000"
+      threads:
+        description: CPU threads given to each runtime
+        default: "4"
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -r benchmarks/requirements.txt
+      - name: Run benchmark
+        run: >
+          python -m benchmarks.encoder_export.run_benchmark
+          --images "${{ inputs.images }}"
+          --threads "${{ inputs.threads }}"
+          --label x86-64-github-actions
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encoder-benchmark-results
+          path: benchmarks/encoder_export/results/
