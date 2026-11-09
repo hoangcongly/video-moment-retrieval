@@ -2,7 +2,7 @@
 
 No published text encoder shares this space, so a frozen multilingual encoder (BGE-M3) feeds a small
 trained head. Splits follow the source video, the test split is read once at the end, and the gallery
-for reported numbers is all 937,957 clips.
+for reported numbers is every clip that has a usable vector.
 """
 
 import hashlib
@@ -17,6 +17,7 @@ from pathlib import Path
 
 REPO = "hoangcongly/openvid-features"
 EXPECTED_ROWS = 937_957
+MAX_DROPPED_ROWS = 100
 TEXT_MODEL = "BAAI/bge-m3"
 TEXT_CACHE = "text/bge-m3-256"
 VIEWS = ("full", "first", "span")
@@ -226,16 +227,45 @@ def load_features(token: str, folder: str):
     from huggingface_hub import snapshot_download
 
     root = snapshot_download(REPO, repo_type="dataset", allow_patterns=["features/*"], local_dir=folder, token=token)
-    captions, paths, vectors = [], [], []
+    captions, paths, vectors, usable = [], [], [], []
     files = sorted(Path(root, "features").glob("*.parquet"))
     for file in files:
         table = pq.read_table(file, columns=["caption", "video_path", "embedding"])
         captions += table["caption"].to_pylist()
         paths += table["video_path"].to_pylist()
-        vectors.append(np.concatenate([chunk.flatten().to_numpy() for chunk in table["embedding"].chunks]))
+        chunk_vectors, chunk_usable = dense_vectors(table["embedding"].chunks)
+        vectors.append(chunk_vectors)
+        usable.append(chunk_usable)
     if len(captions) != EXPECTED_ROWS:
         raise RuntimeError(f"loaded {len(captions)} rows, expected {EXPECTED_ROWS}")
-    return captions, paths, np.concatenate(vectors).reshape(EXPECTED_ROWS, -1).astype(np.float32)
+    return select_usable(captions, paths, np.concatenate(vectors), np.concatenate(usable))
+
+
+def dense_vectors(chunks):
+    """Return one vector per row with a usable mask. Arrow's flatten() silently skips null rows."""
+    import numpy as np
+
+    vectors, usable = [], []
+    for chunk in chunks:
+        dimension = chunk.type.list_size
+        present = np.asarray(chunk.is_valid().to_pylist(), dtype=bool)
+        dense = np.zeros((len(chunk), dimension), dtype=np.float32)
+        dense[present] = chunk.flatten().to_numpy().reshape(-1, dimension)
+        vectors.append(dense)
+        usable.append(present & np.isfinite(dense).all(axis=1) & (np.abs(dense).sum(axis=1) > 0))
+    return np.concatenate(vectors), np.concatenate(usable)
+
+
+def select_usable(captions, paths, vectors, usable):
+    import numpy as np
+
+    keep = usable & np.asarray([bool(caption) for caption in captions], dtype=bool)
+    dropped = int((~keep).sum())
+    print(f"dropped {dropped} rows with a missing vector or caption", flush=True)
+    if dropped > MAX_DROPPED_ROWS:
+        raise RuntimeError(f"{dropped} unusable rows is more than the {MAX_DROPPED_ROWS} allowed")
+    rows = np.flatnonzero(keep)
+    return [captions[row] for row in rows], [paths[row] for row in rows], vectors[rows]
 
 
 class TextEncoder:
@@ -286,7 +316,7 @@ def cached_views(api, token, captions, encoder, folder):
             local = Path(folder) / f"{name}.npy"
             np.save(local, views[name])
             api.upload_file(path_or_fileobj=str(local), path_in_repo=target, repo_id=REPO, repo_type="dataset")
-        if len(views[name]) != EXPECTED_ROWS:
+        if len(views[name]) != len(captions):
             raise RuntimeError(f"cached view {name} has {len(views[name])} rows")
         print(f"view {name} ready", flush=True)
     return views
@@ -379,11 +409,12 @@ def run_stage2(token: str) -> None:
     chosen = np.sort(rng.choice(np.flatnonzero(splits == "test"), 20000, replace=False))
     rows = torch.as_tensor(chosen, device=device)
     systems = {"linear_ridge": lambda q: apply_linear(q, ridge), "trained_head": head}
-    report["test_all_937957_clips"] = {}
+    report["gallery_clips"] = len(video)
+    report["test_full_gallery"] = {}
     with torch.no_grad():
         for name, system in systems.items():
-            report["test_all_937957_clips"][name] = {view: summarize(ranks_of(system(views[view][rows]), video, rows)) for view in ("first", "full")}
-    print(json.dumps(report["test_all_937957_clips"]), flush=True)
+            report["test_full_gallery"][name] = {view: summarize(ranks_of(system(views[view][rows]), video, rows)) for view in ("first", "full")}
+    print(json.dumps(report["test_full_gallery"]), flush=True)
     subset = chosen[:5000]
     english = [first_sentence(captions[row]) for row in subset]
     vietnamese = translate_to_vietnamese(english, device)

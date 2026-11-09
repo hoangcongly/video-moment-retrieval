@@ -114,3 +114,37 @@ def test_caption_identity_detects_copied_vectors():
     assert stage.caption_identity_check({"full": vectors}, vectors)["mean_cosine"] == pytest.approx(1.0, abs=1e-4)
     other = unit(torch.randn(3000, 32)).numpy()
     assert abs(stage.caption_identity_check({"full": other}, vectors)["mean_cosine"]) < 0.1
+
+
+def _vector_chunk(rows):
+    pa = pytest.importorskip("pyarrow")
+    return pa.array(rows, type=pa.list_(pa.float32(), 2))
+
+
+def test_null_vectors_do_not_shift_later_rows():
+    vectors, usable = stage.dense_vectors([_vector_chunk([[1.0, 2.0], None, [3.0, 4.0]])])
+    assert usable.tolist() == [True, False, True]
+    assert vectors[2].tolist() == [3.0, 4.0]
+
+
+def test_captions_stay_aligned_after_dropping_rows():
+    vectors, usable = stage.dense_vectors([_vector_chunk([[1.0, 0.0], None]), _vector_chunk([[0.0, 2.0]])])
+    captions, paths, kept = stage.select_usable(["a", "b", "c"], ["pa", "pb", "pc"], vectors, usable)
+    assert captions == ["a", "c"] and paths == ["pa", "pc"]
+    assert kept.tolist() == [[1.0, 0.0], [0.0, 2.0]]
+
+
+def test_zero_and_nan_vectors_are_unusable():
+    _, usable = stage.dense_vectors([_vector_chunk([[0.0, 0.0], [float("nan"), 1.0], [1.0, 1.0]])])
+    assert usable.tolist() == [False, False, True]
+
+
+def test_missing_captions_are_dropped():
+    captions, _, kept = stage.select_usable(["a", None], ["p", "q"], np.ones((2, 2)), np.ones(2, dtype=bool))
+    assert captions == ["a"] and len(kept) == 1
+
+
+def test_too_many_unusable_rows_stops_the_run():
+    count = stage.MAX_DROPPED_ROWS + 1
+    with pytest.raises(RuntimeError, match="unusable"):
+        stage.select_usable(["a"] * count, ["p"] * count, np.ones((count, 2)), np.zeros(count, dtype=bool))
