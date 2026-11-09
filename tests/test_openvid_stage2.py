@@ -1,0 +1,116 @@
+"""The numbers from stage 2 are only as honest as its split, loss and ranking code."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+torch = pytest.importorskip("torch")
+
+from openvid.molab import stage2_train as stage  # noqa: E402
+
+
+def unit(tensor):
+    return torch.nn.functional.normalize(tensor, dim=-1)
+
+
+def test_clips_of_one_source_video_stay_in_one_split():
+    paths = [f"s3://x/pixabay_rock_videos_{i // 3}_{i:03d}.mp4" for i in range(600)]
+    group_ids, splits = stage.split_rows(paths)
+    for group in set(group_ids.tolist()):
+        assert len(set(splits[group_ids == group].tolist())) == 1
+    assert group_ids.max() + 1 == 200
+
+
+def test_split_is_stable_and_roughly_80_10_10():
+    names = [f"video{i}" for i in range(20000)]
+    first = [stage.split_of(name) for name in names]
+    assert first == [stage.split_of(name) for name in names]
+    assert first.count("train") / len(first) == pytest.approx(0.8, abs=0.02)
+
+
+def test_query_views_come_from_the_caption():
+    caption = "A dog runs. It jumps high! Then it sleeps. The end."
+    assert stage.first_sentence(caption) == "A dog runs."
+    span = stage.random_span(caption, np.random.default_rng(0))
+    assert span in caption and len(stage.sentences(span)) == 2
+    assert stage.random_span("One only.", np.random.default_rng(0)) == "One only."
+
+
+def test_ties_count_against_the_target():
+    gallery = unit(torch.ones(5, 3))
+    assert stage.ranks_of(gallery[:1], gallery, torch.tensor([2])).tolist() == [5]
+
+
+def test_ranks_use_the_requested_target():
+    gallery = torch.eye(4)
+    assert stage.ranks_of(gallery, gallery, torch.arange(4)).tolist() == [1, 1, 1, 1]
+
+
+def test_summary_reports_recall_and_interval():
+    result = stage.summarize(torch.tensor([1, 3, 20, 200]))
+    assert result["recall_at_1"] == 0.25 and result["recall_at_10"] == 0.5 and result["median_rank"] == 11
+    low, high = result["recall_at_10_ci95"]
+    assert low <= 0.5 <= high
+
+
+def test_same_source_clips_are_not_negatives():
+    text = unit(torch.tensor([[1.0, 0.0], [0.9, 0.1]]))
+    video = unit(torch.tensor([[1.0, 0.0], [0.9, 0.1]]))
+    separate = stage.contrastive_loss(text, video, 50.0, torch.tensor([0, 1]))
+    masked = stage.contrastive_loss(text, video, 50.0, torch.tensor([0, 0]))
+    assert masked < separate and masked == pytest.approx(0.0, abs=1e-6)
+
+
+def test_ridge_recovers_a_linear_map():
+    x = torch.randn(4000, 8)
+    truth = torch.randn(8, 8)
+    assert torch.allclose(stage.fit_ridge(x, x @ truth, 1e-6), truth, atol=1e-3)
+
+
+def test_head_outputs_unit_vectors():
+    head = stage.build_head(16, 32).eval()
+    with torch.no_grad():
+        norms = torch.linalg.norm(head(torch.randn(4, 16)), dim=1)
+    assert torch.allclose(norms, torch.ones(4), atol=1e-5)
+
+
+def _recall_at_10(queries, gallery):
+    return stage.summarize(stage.ranks_of(queries, gallery, torch.arange(len(gallery))), resamples=1)["recall_at_10"]
+
+
+def _train(text, video, epochs, batch, hidden):
+    total = len(text)
+    views = {name: text for name in stage.VIEWS}
+    train, val = torch.arange(total - 1000), torch.arange(total - 1000, total)
+    head, scale, _ = stage.train_head(
+        views, video, torch.arange(total), train, val, epochs=epochs, batch=batch, hidden=hidden, patience=epochs,
+        log=lambda *args, **kwargs: None,
+    )
+    with torch.no_grad():
+        return head(text[val]), scale
+
+
+def test_training_recovers_a_mapping_on_held_out_rows():
+    torch.manual_seed(1)
+    text = unit(torch.randn(6000, 64))
+    video = unit(text @ torch.randn(64, 64) + 0.5 * torch.sin(text @ torch.randn(64, 64) * 3))
+    queries, scale = _train(text, video, epochs=30, batch=1024, hidden=256)
+    assert _recall_at_10(queries, video[-1000:]) > 0.95 and scale > 0
+
+
+def test_head_learns_what_a_linear_map_cannot():
+    torch.manual_seed(1)
+    text = unit(torch.randn(8000, 8))
+    video = unit((text @ torch.randn(8, 8)) ** 2)
+    queries, _ = _train(text, video, epochs=60, batch=1024, hidden=256)
+    ridge = stage.fit_ridge(text[:-1000], video[:-1000], 1e-3)
+    linear = _recall_at_10(stage.apply_linear(text[-1000:], ridge), video[-1000:])
+    assert _recall_at_10(queries, video[-1000:]) > linear + 0.3
+
+
+def test_caption_identity_detects_copied_vectors():
+    vectors = unit(torch.randn(3000, 32)).numpy()
+    assert stage.caption_identity_check({"full": vectors}, vectors)["mean_cosine"] == pytest.approx(1.0, abs=1e-4)
+    other = unit(torch.randn(3000, 32)).numpy()
+    assert abs(stage.caption_identity_check({"full": other}, vectors)["mean_cosine"]) < 0.1
