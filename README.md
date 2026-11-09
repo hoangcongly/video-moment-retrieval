@@ -1,99 +1,137 @@
-# HCMAIC 2026 — Multimedia Retrieval System
+# Video Moment Retrieval
 
-Hệ thống truy xuất khoảnh khắc video cho AI Challenge HCMC 2026. Hệ thống
-phục vụ vòng sơ tuyển theo lô với ba dạng bài KIS, Q&A và TRAKE.
+[![tests](https://github.com/hoangcongly/video-moment-retrieval/actions/workflows/tests.yml/badge.svg)](https://github.com/hoangcongly/video-moment-retrieval/actions/workflows/tests.yml)
 
-## Tài liệu bắt đầu từ đây
+Multimodal search that finds a specific moment in a large video archive from a Vietnamese
+description. It combines CLIP and SigLIP2 vectors with OCR, speech and metadata search.
 
-- [Kiến trúc hệ thống](ARCHITECTURE.md): ranh giới module, luồng dữ liệu và
-  các nguồn sự thật.
-- [Đặc tả sản phẩm](docs/product-spec.md): phạm vi, người dùng và tiêu chí
-  thành công của vòng sơ tuyển.
-- [Kiểm thử](docs/testing.md): lệnh kiểm tra và ý nghĩa từng lớp test.
-- [Triển khai/vận hành](docs/deployment.md): hạ tầng local, preflight và batch
-  release.
-- [Thể thức cuộc thi](docs/contest.md): luật BTC và cách chấm hiện hành.
-- [Runbook đợt 1](docs/RUNBOOK_ROUND1.md): thao tác theo thời điểm thi.
-- [Lộ trình công việc](BUILD_TASKS.md): các task P0/P1 và bằng chứng hoàn thành.
+Built as a team project for the **Ho Chi Minh City AI Challenge 2026**, over 873 videos,
+100,810 shots and about 550,000 frame embeddings. This repository is a cleaned portfolio
+version of the [team repository](https://github.com/Cts7426/AI-Challenge---AIC2026---475),
+published with the team's agreement. Commit history and authorship are preserved.
 
-`AGENTS.md` là hướng dẫn bắt buộc cho agent. Đọc `ARCHITECTURE.md` trước khi
-thay đổi ranh giới module, luồng dữ liệu hoặc hợp đồng giữa các tầng.
+![Search results for "a giant rabbit standing in a green meadow"](docs/assets/demo-rabbit.png)
 
-## Requirements
+*Top shots for "a giant rabbit standing in a green meadow", from the demo below.
+Big Buck Bunny (c) 2008 Blender Foundation, CC BY 3.0, www.bigbuckbunny.org.*
 
-- Docker Desktop (Windows/macOS) or Docker Engine + Compose plugin (Linux)
-- ~4GB free RAM for 2 containers
+## Results
 
-## Start Infrastructure (Milvus + Elasticsearch)
+**Holdout of 19 queries, not used for tuning.** Test arms were fixed before the comparison.
 
-```bash
-docker compose up -d
-```
+| Configuration | Video-level score | Recall@5 | Recall@20 | Correct video found |
+|---|---:|---:|---:|---:|
+| Round 2 pipeline | 0.390 | 0.210 | 0.368 | 15/19 |
+| **Final pipeline** | **0.642** | **0.526** | **0.789** | **16/19** |
 
-The first run will pull images (~2-3GB), wait a few minutes. Milvus takes a while to start (~60-90s).
+Finding the right video works much better than locating the exact frame: within ±5 frames the
+score is only 0.032. In the contest, candidates therefore went through an LLM-assisted visual
+review step, and the team scored 13.6/15 in round 2 with that step included. Full analysis is in
+[`docs/evaluation/`](docs/evaluation/2026-09-03-holdout-ab-va-gop-nhanh.md) (Vietnamese).
 
-## Verify Both Containers Are Running
+**Recovering from a silent failure.** Re-scored on 17 verified first-round queries:
 
-```bash
-docker compose ps
-```
+| State | Final score | Queries scoring |
+|---|---:|---:|
+| Submitted in round 1 | 0.039 | 2/17 |
+| After fixing the translation fallback | 0.489 | 11/17 |
+| After also fixing query routing | 0.539 | 15/17 |
 
-Both services should be in `running (healthy)` state. Direct health checks:
+An LLM outage made a `try/except` send Vietnamese text to an English-only CLIP encoder. Nothing
+crashed, and every query still returned 100 valid-looking rows. The
+[post-mortem](docs/postmortem-round1.md) covers how it was found and what changed.
 
-```bash
-# Elasticsearch - should return JSON with "status": "green" or "yellow"
-curl http://localhost:9200/_cluster/health
+## Try it
 
-# Milvus - should return "OK"
-curl http://localhost:9091/healthz
-```
-
-## Service Ports
-
-| Service | Port | Used For |
-|---------|------|----------|
-| Milvus (gRPC) | 19530 | `pymilvus` backend connection |
-| Milvus (HTTP) | 9091 | healthcheck / metrics |
-| Elasticsearch | 9200 | REST API full-text search |
-
-## Stop
+The contest data cannot be redistributed, so the demo indexes an openly licensed film. It needs
+Python 3.12 and ffmpeg, but no Docker and no API keys.
 
 ```bash
-docker compose down      # stop, KEEP data (named volumes)
-docker compose down -v   # stop and DELETE all data
+make install
+make demo
+python -m demo.search_video "a butterfly flying near flowers" --sheet result.png
 ```
 
-## Project Structure
+The demo covers shot cutting, frame sampling, CLIP encoding, fusion and shot grouping. The full
+system also needs Milvus, Elasticsearch and the contest data; see
+[`docs/deployment.md`](docs/deployment.md).
 
+## Encoder runtime benchmark
+
+How much can the CLIP encoders be shrunk before ranking quality moves? Each variant was measured
+on 1,000 COCO val2017 images and 5,001 caption queries, using 4 CPU threads on an Apple M5.
+
+| Variant | Size (MB) | Text p50 (ms) | Image p50 (ms) | Recall@5 | Cosine to PyTorch (text) |
+|---|---:|---:|---:|---:|---:|
+| PyTorch FP32 | 577 | 10.7 | 15.9 | 0.781 | 1.0000 |
+| ONNX Runtime FP32 | 578 | 7.8 | 11.7 | 0.781 | 1.0000 |
+| **ONNX Runtime INT8 (dynamic)** | **225** | **7.6** | **11.1** | **0.772** | **0.9927** |
+| OpenVINO FP32 | 578 | 13.1 | 19.6 | 0.782 | 0.9994 |
+| OpenVINO INT8 (NNCF defaults) | 148 | 10.6 | 18.2 | 0.712 | 0.9374 |
+
+ONNX Runtime INT8 cuts the artifact size by 61% for a 0.9-point Recall@5 loss. OpenVINO INT8 with
+default NNCF settings loses about 7 points, so it is not acceptable without tuning. OpenVINO is
+built with Intel CPUs in mind, so these ARM timings should not be read as a general comparison.
+
+Query encoding can use an export through `CLIP_TEXT_ONNX=path/to/text.onnx`. Reproduce or extend
+the table with:
+
+```bash
+pip install -r benchmarks/requirements.txt
+python -m benchmarks.encoder_export.run_benchmark --images 1000 --threads 4 --label my-machine
 ```
-/
-+-- AGENTS.md                 # Quy ước bắt buộc và bất biến vận hành
-+-- ARCHITECTURE.md           # Bản đồ kiến trúc ngắn, cập nhật theo code
-+-- backend/                  # Indexing, retrieval, task, export, API và LLM
-+-- data/
-|   +-- config/               # Model, metric, trọng số, format và policy
-|   +-- raw/btc/              # Asset gốc BTC (không chỉnh sửa bởi loader)
-|   \-- derived/              # Parquet, map và cache có provenance
-+-- dev_set/                  # Tune/holdout, scorer và artefact regression
-+-- docs/                     # Spec, vận hành, kiểm thử, thiết kế và kế hoạch
-+-- preprocessing/            # Job offline/Colab/Kaggle có checkpoint
-+-- tests/                    # Unit/integration tests của ứng dụng
-\-- run.py                   # Batch orchestrator để tạo submission
+
+## How it works
+
+```mermaid
+flowchart LR
+    Q[Vietnamese query] --> T[Translate and validate]
+    T --> V[CLIP / SigLIP2]
+    T --> X[OCR, ASR, objects, metadata]
+    V --> F[Weighted RRF]
+    X --> F
+    F --> S[Shot grouping and slot allocation]
+    S --> O[Validated submission]
 ```
 
-## Troubleshooting
+See [`ARCHITECTURE.md`](ARCHITECTURE.md) for module boundaries and the invariants that guard
+against silent errors. Some decisions that came from measurement:
 
-- **Elasticsearch exits immediately with `vm.max_map_count` error** (Linux/WSL2):
+- **Encoders are interleaved, not score-fused.** CLIP and SigLIP2 each won different queries, and
+  their scores have different scales. Together they put the answer in the candidate set for 12/18
+  queries, against 9/18 for either alone.
+- **Anchors describing different moments are not fused.** Reciprocal rank fusion rewarded shots
+  that vaguely matched everything, and Recall@1 fell from 6/17 to 1/17.
+- **The head of the ranking is never reshuffled.** Under the contest scoring curve, moving one
+  answer from rank 1 to rank 5 costs as much as rescuing a lost query gains.
+- **The holdout has a usage budget.** Runs are logged in
+  [`dev_set/holdout_log.md`](dev_set/holdout_log.md), and promotion goes through a gate that fails
+  closed.
 
-  ```bash
-  # Linux
-  sudo sysctl -w vm.max_map_count=262144
-  # Windows + Docker Desktop (WSL2 backend)
-  wsl -d docker-desktop sysctl -w vm.max_map_count=262144
-  ```
+## Tests
 
-- **Milvus stays unhealthy**: Normal if under 90s. Check logs:
+```bash
+make test
+```
 
-  ```bash
-  docker compose logs -f milvus
-  ```
+The suite has 910 tests: 867 pass and 43 skip because they need contest files. Tests run against
+a generated catalog with the same schema as the contest tables
+([`scripts/make_synthetic_catalog.py`](scripts/make_synthetic_catalog.py)), so CI needs no private
+data. That catalog checks code behavior only; the scores above come from the real contest data.
+
+## Limitations
+
+- Result tables rest on small query sets of 17 to 20, so small differences are not meaningful.
+- Frame-level localization is the weakest stage without visual review.
+- The full system cannot be run from this repository alone, because the contest data is excluded.
+- Most code comments and detailed reports are in Vietnamese.
+
+## Team
+
+| Member | Main areas |
+|---|---|
+| [Hoàng Công Lý](https://github.com/hoangcongly) | KIS pipeline, evaluation tooling, SigLIP2 integration, post-mortem, this public version |
+| [Cts7426](https://github.com/Cts7426) | Search and indexing, Q&A hypotheses, release workflow |
+| Ngô Xuân Minh Hoàng | Slot allocator, debug UI and labeling, preflight checks |
+
+No open-source license has been granted; all rights remain with the authors.
