@@ -79,16 +79,23 @@ def load_source_index(folder: str):
     return index, {path for path, count in seen.items() if count > 1}
 
 
-def read_clip_frames(dataset, row_ids, frame_counts, failures: list):
+def read_clip_frames(dataset, row_ids, frame_counts, failures: list, workers: int = 1):
     """Decode clips by source row id. Ids are sorted so each blob lines up with its row."""
+    import concurrent.futures
+
     order = sorted(range(len(row_ids)), key=lambda position: row_ids[position])
     blobs = dataset.take_blobs("video_blob", ids=[row_ids[position] for position in order])
     output = [None] * len(row_ids)
-    for position, blob in zip(order, blobs):
+
+    def decode(item):
+        position, blob = item
         try:
             output[position] = sample_frames(blob, frame_counts[position])
         except Exception as error:
             failures.append(f"{row_ids[position]}: {type(error).__name__}")
+
+    with concurrent.futures.ThreadPoolExecutor(max(workers, 1)) as pool:
+        list(pool.map(decode, zip(order, blobs)))
     return output
 
 
@@ -102,25 +109,25 @@ class VisionModel:
         self.processor.tokenizer.padding_side = "left"
         self.model = AutoModelForImageTextToText.from_pretrained(VLM_MODEL, dtype=torch.float16).to(device).eval()
 
-    def prepare(self, clips):
+    def prepare(self, clips, prompts=None):
         conversations = [
-            [{"role": "user", "content": [*({"type": "image", "image": image} for image in frames), {"type": "text", "text": VLM_PROMPT}]}]
-            for frames in clips
+            [{"role": "user", "content": [*({"type": "image", "image": image} for image in frames), {"type": "text", "text": prompt}]}]
+            for frames, prompt in zip(clips, prompts or [VLM_PROMPT] * len(clips))
         ]
         return self.processor.apply_chat_template(
             conversations, tokenize=True, add_generation_prompt=True, return_dict=True, return_tensors="pt", processor_kwargs={"padding": True}
         )
 
-    def __call__(self, clips):
+    def __call__(self, clips, max_new_tokens: int = 96):
         import torch
 
         inputs = self.prepare(clips).to(self.device)
         with torch.no_grad():
-            generated = self.model.generate(**inputs, max_new_tokens=96, do_sample=False)
+            generated = self.model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False)
         return self.processor.batch_decode(generated[:, inputs["input_ids"].shape[1]:], skip_special_tokens=True)
 
 
-def cached_queries(api, rows, read_batch, describe, folder, download, part_size: int = 500, batch: int = 6):
+def cached_queries(api, rows, read_batch, describe, folder, download, part_size: int = 500, batch: int = 6, cache: str = VLM_CACHE, on_invalid=None):
     import pyarrow as pa
     import pyarrow.parquet as pq
 
@@ -128,7 +135,7 @@ def cached_queries(api, rows, read_batch, describe, folder, download, part_size:
     results, invalid, started = {}, 0, time.time()
     for part, begin in enumerate(range(0, len(rows), part_size)):
         chosen = [int(row) for row in rows[begin:begin + part_size]]
-        name = f"{VLM_CACHE}/part-{part:05d}.parquet"
+        name = f"{cache}/part-{part:05d}.parquet"
         if name in existing:
             table = pq.read_table(download(name))
             if table["row"].to_pylist() != chosen:
@@ -144,6 +151,8 @@ def cached_queries(api, rows, read_batch, describe, folder, download, part_size:
                 answers = dict(zip(usable, replies))
                 for position, row in enumerate(current):
                     parsed = parse_queries(answers.get(position, ""))
+                    if on_invalid and not parsed:
+                        on_invalid(answers.get(position, ""))
                     records.append({"row": row, "en": parsed["en"] if parsed else None, "vi": parsed["vi"] if parsed else None})
             local = Path(folder) / f"vlm-{part}.parquet"
             pq.write_table(pa.table({key: [record[key] for record in records] for key in ("row", "en", "vi")}), local)
@@ -158,13 +167,20 @@ def cached_queries(api, rows, read_batch, describe, folder, download, part_size:
 
 
 def fused_ranks(systems, targets, k: int = RRF_K, depth: int = 1000, batch: int = 128):
-    """Reciprocal rank fusion over (queries, gallery) pairs; a target outside every list ranks last."""
+    return fused_candidates(systems, targets, keep=1, k=k, depth=depth, batch=batch)[1]
+
+
+def fused_candidates(systems, targets, keep: int, k: int = RRF_K, depth: int = 1000, batch: int = 128):
+    """Reciprocal rank fusion over (queries, gallery) pairs: top candidates and each target's rank.
+
+    A target outside every list ranks last, and ties count against the target.
+    """
     import torch
 
     count = systems[0][1].shape[0]
     device = targets.device
     weights = 1 / (k + torch.arange(1, depth + 1, device=device, dtype=torch.float32))
-    output = []
+    output, candidates = [], []
     for start in range(0, len(targets), batch):
         fused = None
         for queries, gallery in systems:
@@ -174,7 +190,8 @@ def fused_ranks(systems, targets, k: int = RRF_K, depth: int = 1000, batch: int 
             fused.scatter_add_(1, top, weights[: top.shape[1]].expand(len(top), -1))
         own = fused.gather(1, targets[start:start + batch].unsqueeze(1))
         output.append((fused >= own).sum(1))
-    return torch.cat(output)
+        candidates.append(fused.topk(min(keep, count), dim=1).indices)
+    return torch.cat(candidates), torch.cat(output)
 
 
 def run_stage3a(token: str) -> None:

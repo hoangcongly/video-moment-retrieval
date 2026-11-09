@@ -39,7 +39,30 @@ model on the same rows its gain is within the confidence interval (17.6% against
 Queries from the training translator score 21.1%, higher than the 17.6% from the held-out one, so
 measuring with a single translator would overstate the result.
 
+## Queries written from video frames
+
+Caption-derived queries favor caption search, so `stage3_vlm_queries.py` has a vision model
+(Qwen2.5-VL-7B) watch four frames of each held-out clip and write one English and one Vietnamese
+query. 3,000 unused test clips gave 2,622 usable queries; 378 replies were invalid. The gallery is
+all 937,954 clips and the target is the exact clip. The fusion constant was fixed before this run.
+
+| Method | English R@1 | English R@10 | Vietnamese R@1 | Vietnamese R@10 | Median rank (en / vi) |
+|---|---:|---:|---:|---:|---:|
+| Video search, bilingual head | 8.9% | 27.8% | 5.3% | 19.0% | 56 / 177 |
+| Caption text search | 12.7% | 29.4% | 6.3% | 15.1% | 87 / 589 |
+| **Reciprocal rank fusion of both** | **14.9%** | **37.1%** | **8.1%** | **23.3%** | **31 / 124** |
+
+Fusion beats each branch alone, with 95% intervals that do not overlap the better branch in either
+language. Vietnamese reaches only 0.63 of English at R@10, below the 0.9 goal. The Vietnamese text
+also has quality problems: 2 of 30 reviewed samples contain Chinese words, so `stage3b_agent.py`
+drops such queries and reports how many.
+
+## Translation, reranking and frame verification
+
+`stage3b_agent.py` adds query translation, a cross-encoder over captions, and a yes/no frame check
+by the vision model for uncertain queries. Settings are chosen on the rows above, then frozen and
+applied once to 2,000 new test clips.
+
 ## Limitations
 
-These queries derive from captions, and the Vietnamese ones are machine translations.
-`stage3_vlm_queries.py` builds queries that a vision model writes from video frames.
+Stage 3a and 3b queries are written by a vision model, not by people.
