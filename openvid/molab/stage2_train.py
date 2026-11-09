@@ -6,6 +6,8 @@ for reported numbers is every clip that has a usable vector.
 """
 
 import hashlib
+import importlib
+import importlib.util
 import json
 import os
 import re
@@ -36,6 +38,38 @@ def ensure_packages() -> None:
         except FileNotFoundError:
             continue
     raise RuntimeError("could not install the training dependencies")
+
+
+def prefer_site_of(anchor: str, shadowed: tuple[str, ...]) -> str:
+    """Put the folder holding `anchor` first on the path and forget stale copies of `shadowed`.
+
+    molab also ships its own packages in /usr/local, and those can win over the versions just
+    installed, which breaks transformers at import time.
+    """
+    for name in list(sys.modules):
+        if name.split(".")[0] in shadowed:
+            del sys.modules[name]
+    importlib.invalidate_caches()
+    spec = importlib.util.find_spec(anchor)
+    if spec is None or not spec.origin:
+        raise RuntimeError(f"{anchor} is not installed")
+    site_folder = str(Path(spec.origin).parents[1])
+    if site_folder in sys.path:
+        sys.path.remove(site_folder)
+    sys.path.insert(0, site_folder)
+    importlib.invalidate_caches()
+    return site_folder
+
+
+def check_text_stack() -> None:
+    site_folder = prefer_site_of("transformers", ("huggingface_hub", "transformers"))
+    import huggingface_hub
+    import transformers
+
+    print("huggingface_hub", huggingface_hub.__version__, huggingface_hub.__file__, flush=True)
+    print("transformers", transformers.__version__, flush=True)
+    if not huggingface_hub.__file__.startswith(site_folder):
+        raise RuntimeError(f"huggingface_hub loaded from {huggingface_hub.__file__}, expected {site_folder}")
 
 
 def source_group(path: str) -> str:
@@ -375,6 +409,7 @@ def run_stage2(token: str) -> None:
     os.environ["HF_TOKEN"] = token
     os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
     ensure_packages()
+    check_text_stack()
     import numpy as np
     import torch
     from huggingface_hub import HfApi

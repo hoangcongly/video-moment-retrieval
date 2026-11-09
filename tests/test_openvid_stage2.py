@@ -148,3 +148,34 @@ def test_too_many_unusable_rows_stops_the_run():
     count = stage.MAX_DROPPED_ROWS + 1
     with pytest.raises(RuntimeError, match="unusable"):
         stage.select_usable(["a"] * count, ["p"] * count, np.ones((count, 2)), np.zeros(count, dtype=bool))
+
+
+def _fake_package(folder, name, marker):
+    package = folder / name
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text(f"marker = {marker!r}\n", encoding="utf-8")
+
+
+def test_installed_copy_replaces_an_already_imported_one(tmp_path, monkeypatch):
+    import importlib
+    import sys
+
+    system, installed = tmp_path / "system", tmp_path / "installed"
+    _fake_package(system, "fakehub", "system")
+    _fake_package(installed, "fakehub", "installed")
+    _fake_package(installed, "fakeanchor", "anchor")
+    monkeypatch.setattr(sys, "path", [str(system), str(installed), *sys.path])
+    importlib.invalidate_caches()
+    assert importlib.import_module("fakehub").marker == "system"
+    try:
+        assert stage.prefer_site_of("fakeanchor", ("fakehub",)) == str(installed)
+        assert importlib.import_module("fakehub").marker == "installed"
+    finally:
+        sys.modules.pop("fakehub", None)
+        sys.modules.pop("fakeanchor", None)
+
+
+def test_missing_anchor_is_reported():
+    with pytest.raises(RuntimeError, match="not installed"):
+        stage.prefer_site_of("package_that_does_not_exist", ())
+
