@@ -6,7 +6,7 @@
 # Vì sao phải dịch? CLIP của OpenAI huấn luyện trên caption TIẾNG ANH —
 # đưa thẳng tiếng Việt vào tokenizer là ra vector rác.
 #
-# ⚠️ NHẮC (CLAUDE.md mục 3): version CLIP trong data/config/clip_model.py đang là
+# ⚠️ NHẮC (docs/handbook.md mục 3): version CLIP trong data/config/clip_model.py đang là
 # GIẢ ĐỊNH (ViT-B/32 openai) vì BTC chưa công bố. Trước khi tin kết quả search
 # trên data thật, PHẢI đối chiếu với BTC. Sai model → khác không gian vector.
 #
@@ -17,6 +17,7 @@
 #        hoặc query đã là tiếng Anh)
 
 import argparse
+import os
 import re
 
 import numpy as np
@@ -28,6 +29,8 @@ from data.config.clip_model import CLIP_MODEL_NAME, CLIP_PRETRAINED, CLIP_EMBEDD
 # chỉ trả giá 1 lần lúc request đầu, các query sau encode trong ~chục ms.
 _model = None
 _tokenizer = None
+_onnx_session = None
+_onnx_session_path = None
 
 
 def _get_model():
@@ -110,16 +113,43 @@ def translate_to_english(query_vi: str) -> str:
     ).strip().strip('"')
 
 
-def encode_text(text_en: str) -> np.ndarray:
-    """Encode câu tiếng Anh thành vector CLIP chuẩn hoá L2, shape (dim,)."""
-    import torch
+def _encode_text_onnx(text_en: str, model_path: str) -> np.ndarray:
+    """Encode a query with an exported ONNX text encoder.
 
-    model, tokenizer = _get_model()
-    tokens = tokenizer([text_en])
-    with torch.no_grad():  # suy luận thuần — không giữ gradient, an toàn mọi thread
-        features = model.encode_text(tokens)
-        features = features / features.norm(dim=-1, keepdim=True)  # L2 — khớp COSINE bên Milvus
-    vec = features[0].cpu().numpy().astype(np.float32)
+    The session is cached per path. Benchmarks for each export live in
+    benchmarks/encoder_export/results; a quantized model is close to the PyTorch
+    vector space but not identical, so re-run the evaluation before promoting one.
+    """
+    global _onnx_session, _onnx_session_path
+    import open_clip
+    import onnxruntime as ort
+
+    if _onnx_session is None or _onnx_session_path != model_path:
+        _onnx_session = ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
+        _onnx_session_path = model_path
+    tokens = open_clip.get_tokenizer(CLIP_MODEL_NAME)([text_en]).numpy().astype(np.int64)
+    input_name = _onnx_session.get_inputs()[0].name
+    features = _onnx_session.run(None, {input_name: tokens})[0]
+    return features[0] / np.linalg.norm(features[0])
+
+
+def encode_text(text_en: str) -> np.ndarray:
+    """Encode câu tiếng Anh thành vector CLIP chuẩn hoá L2, shape (dim,).
+
+    Set CLIP_TEXT_ONNX to an exported text encoder to skip the PyTorch forward pass.
+    """
+    onnx_path = os.environ.get("CLIP_TEXT_ONNX")
+    if onnx_path:
+        vec = _encode_text_onnx(text_en, onnx_path).astype(np.float32)
+    else:
+        import torch
+
+        model, tokenizer = _get_model()
+        tokens = tokenizer([text_en])
+        with torch.no_grad():  # suy luận thuần — không giữ gradient, an toàn mọi thread
+            features = model.encode_text(tokens)
+            features = features / features.norm(dim=-1, keepdim=True)  # L2 — khớp COSINE bên Milvus
+        vec = features[0].cpu().numpy().astype(np.float32)
     assert vec.shape == (CLIP_EMBEDDING_DIM,), (
         f"Model trả dim {vec.shape[0]} nhưng config ghi {CLIP_EMBEDDING_DIM} — "
         "sửa CLIP_EMBEDDING_DIM trong data/config/clip_model.py cho khớp."

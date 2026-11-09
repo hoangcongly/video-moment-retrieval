@@ -1,0 +1,94 @@
+{
+  "environment": {
+    "cpu": "Apple M5",
+    "machine": "arm64",
+    "system": "Darwin",
+    "threads": 4,
+    "images": 1000,
+    "queries": 5001,
+    "calibration_images": 300,
+    "seed": 20260903,
+    "model": "ViT-B-32-quickgelu",
+    "pretrained": "openai",
+    "versions": {
+      "torch": "2.15.0",
+      "open_clip": "4.2.1",
+      "onnx": "1.23.2",
+      "onnxruntime": "1.31.1",
+      "openvino": "2026.4.1",
+      "nncf": "3.4.0"
+    }
+  },
+  "results": [
+    {
+      "variant": "PyTorch FP32 (reference)",
+      "size_mb": 577.1,
+      "text_p50_ms": 10.7,
+      "text_p95_ms": 11.1,
+      "image_p50_ms": 15.88,
+      "image_p95_ms": 17.16,
+      "recall_at_1": 0.4769,
+      "recall_at_5": 0.7806,
+      "recall_at_10": 0.8786,
+      "mrr": 0.6108,
+      "text_cosine_to_reference": 1.0,
+      "image_cosine_to_reference": 1.0
+    },
+    {
+      "variant": "ONNX Runtime FP32",
+      "size_mb": 577.7,
+      "text_p50_ms": 7.84,
+      "text_p95_ms": 9.15,
+      "image_p50_ms": 11.72,
+      "image_p95_ms": 13.74,
+      "recall_at_1": 0.4769,
+      "recall_at_5": 0.7806,
+      "recall_at_10": 0.8786,
+      "mrr": 0.6108,
+      "text_cosine_to_reference": 1.0,
+      "image_cosine_to_reference": 1.0
+    },
+    {
+      "variant": "ONNX Runtime INT8 (dynamic)",
+      "size_mb": 225.1,
+      "text_p50_ms": 7.64,
+      "text_p95_ms": 7.93,
+      "image_p50_ms": 11.05,
+      "image_p95_ms": 11.92,
+      "recall_at_1": 0.4727,
+      "recall_at_5": 0.7718,
+      "recall_at_10": 0.8748,
+      "mrr": 0.605,
+      "text_cosine_to_reference": 0.99268,
+      "image_cosine_to_reference": 0.99447
+    },
+    {
+      "variant": "OpenVINO FP32",
+      "size_mb": 577.8,
+      "text_p50_ms": 13.14,
+      "text_p95_ms": 14.18,
+      "image_p50_ms": 19.57,
+      "image_p95_ms": 21.0,
+      "recall_at_1": 0.4787,
+      "recall_at_5": 0.7822,
+      "recall_at_10": 0.878,
+      "mrr": 0.6124,
+      "text_cosine_to_reference": 0.9994,
+      "image_cosine_to_reference": 0.99947
+    },
+    {
+      "variant": "OpenVINO INT8 (NNCF)",
+      "size_mb": 147.6,
+      "text_p50_ms": 10.61,
+      "text_p95_ms": 17.86,
+      "image_p50_ms": 18.19,
+      "image_p95_ms": 25.3,
+      "recall_at_1": 0.4137,
+      "recall_at_5": 0.7115,
+      "recall_at_10": 0.8286,
+      "mrr": 0.5482,
+      "text_cosine_to_reference": 0.93739,
+      "image_cosine_to_reference": 0.8833
+    }
+  ]
+}
