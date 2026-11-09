@@ -179,3 +179,69 @@ def test_missing_anchor_is_reported():
     with pytest.raises(RuntimeError, match="not installed"):
         stage.prefer_site_of("package_that_does_not_exist", ())
 
+
+def test_zero_hidden_gives_a_purely_linear_head():
+    head = stage.build_head(8, 0)
+    assert head.correction is None
+    assert sum(parameter.numel() for parameter in head.parameters()) == 8 * 8 + 8
+
+
+def test_fresh_test_rows_avoid_the_rows_stage_two_used():
+    splits = np.asarray(["test"] * 900 + ["train"] * 100)
+    test = np.flatnonzero(splits == "test")
+    used = set(np.random.default_rng(11).choice(test, 300, replace=False).tolist())
+    fresh = stage.fresh_test_rows(splits, count=200, used_count=300).tolist()
+    assert len(set(fresh)) == 200 and not set(fresh) & used and max(fresh) < 900
+
+
+def test_validation_can_average_several_query_languages():
+    torch.manual_seed(1)
+    text = unit(torch.randn(1200, 16))
+    video = unit(text @ torch.randn(16, 16))
+    views = {"first": text, "vi": unit(torch.randn(1200, 16))}
+    _, _, history = stage.train_head(views, video, torch.arange(1200), torch.arange(1000), torch.arange(1000, 1200), epochs=3, batch=256, hidden=0, val_views=("first", "vi"), log=lambda *a, **k: None)
+    assert all(0 <= item["val_recall_at_10"] <= 1 for item in history)
+
+
+class _Api:
+    def __init__(self, root):
+        self.root, self.uploads = root, []
+
+    def list_repo_files(self, *args, **kwargs):
+        return [path.relative_to(self.root).as_posix() for path in self.root.rglob("*") if path.is_file()]
+
+    def upload_file(self, path_or_fileobj, path_in_repo, **kwargs):
+        target = self.root / path_in_repo
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(open(path_or_fileobj, "rb").read())
+        self.uploads.append(path_in_repo)
+
+
+def test_translation_keeps_rows_aligned_and_resumes(tmp_path):
+    pytest.importorskip("pyarrow")
+    root = tmp_path / "hub"
+    root.mkdir()
+    api, rows = _Api(root), np.asarray([10, 20, 30, 40, 50])
+    english = ["ccc", "a", "eeeee", "bb", "dddd"]
+    download = lambda name: str(root / name)
+    first = stage.cached_vietnamese(api, rows, english, lambda texts: [f"vi:{text}" for text in texts], tmp_path, download, part_size=2, batch=1)
+    assert first == [f"vi:{text}" for text in english] and len(api.uploads) == 3
+    api.uploads.clear()
+
+    def must_not_run(texts):
+        raise AssertionError("already translated")
+
+    assert stage.cached_vietnamese(api, rows, english, must_not_run, tmp_path, download, part_size=2, batch=1) == first
+    assert api.uploads == []
+
+
+def test_translation_cache_from_another_row_order_is_refused(tmp_path):
+    pytest.importorskip("pyarrow")
+    root = tmp_path / "hub"
+    root.mkdir()
+    api = _Api(root)
+    download = lambda name: str(root / name)
+    stage.cached_vietnamese(api, np.asarray([1, 2]), ["a", "bb"], lambda texts: texts, tmp_path, download, part_size=2, batch=2)
+    with pytest.raises(RuntimeError, match="row order"):
+        stage.cached_vietnamese(api, np.asarray([7, 8]), ["a", "bb"], lambda texts: texts, tmp_path, download, part_size=2, batch=2)
+

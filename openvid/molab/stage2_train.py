@@ -24,6 +24,9 @@ TEXT_MODEL = "BAAI/bge-m3"
 TEXT_CACHE = "text/bge-m3-256"
 VIEWS = ("full", "first", "span")
 TRANSLATOR = "facebook/nllb-200-distilled-600M"
+EVAL_TRANSLATOR = "vinai/vinai-translate-en2vi-v2"
+VI_CACHE = "vi/nllb-first"
+VI_VECTORS = "text/bge-m3-256/vi_first_trainval.npy"
 PACKAGES = ["huggingface_hub>=1.5,<2", "transformers>=4.51", "torch", "torchvision", "pyarrow", "numpy", "sentencepiece", "protobuf", "accelerate"]
 SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+")
 CLIP_SUFFIX = re.compile(r"(_\d+)?\.mp4$")
@@ -66,7 +69,7 @@ def check_text_stack() -> None:
     import huggingface_hub
     import torchvision
     import transformers
-    from transformers import M2M100ForConditionalGeneration, XLMRobertaModel  # noqa: F401
+    from transformers import M2M100ForConditionalGeneration, MBartForConditionalGeneration, XLMRobertaModel  # noqa: F401
 
     print("huggingface_hub", huggingface_hub.__version__, huggingface_hub.__file__, flush=True)
     print("transformers", transformers.__version__, "torchvision", torchvision.__version__, flush=True)
@@ -119,14 +122,17 @@ def build_head(dimension: int, hidden: int = 4096, dropout: float = 0.1):
         def __init__(self) -> None:
             super().__init__()
             self.linear = nn.Linear(dimension, dimension)
-            self.correction = nn.Sequential(
+            self.correction = None if hidden == 0 else nn.Sequential(
                 nn.Linear(dimension, hidden), nn.LayerNorm(hidden), nn.GELU(), nn.Dropout(dropout),
                 nn.Linear(hidden, hidden), nn.LayerNorm(hidden), nn.GELU(), nn.Dropout(dropout),
                 nn.Linear(hidden, dimension),
             )
 
         def forward(self, text):
-            return torch.nn.functional.normalize(self.linear(text) + self.correction(text), dim=-1)
+            output = self.linear(text)
+            if self.correction is not None:
+                output = output + self.correction(text)
+            return torch.nn.functional.normalize(output, dim=-1)
 
     return QueryHead()
 
@@ -208,7 +214,7 @@ def choose_ridge(views, video, train, val, penalties=(1e-2, 1e-1, 1.0, 10.0, 100
     return best[2], best[1]
 
 
-def train_head(views, video, groups, train, val, epochs=60, batch=16384, lr=1e-3, hidden=4096, patience=8, seed=7, log=print):
+def train_head(views, video, groups, train, val, epochs=60, batch=16384, lr=1e-3, hidden=4096, patience=8, seed=7, log=print, val_views=("first",), log_every=1):
     import copy
     import math
 
@@ -245,9 +251,11 @@ def train_head(views, video, groups, train, val, epochs=60, batch=16384, lr=1e-3
             batches += 1
         head.eval()
         with torch.no_grad():
-            score = summarize(ranks_of(head(views["first"][val]), video[val], targets_val), resamples=1)["recall_at_10"]
+            scores = [summarize(ranks_of(head(views[name][val]), video[val], targets_val), resamples=1)["recall_at_10"] for name in val_views]
+            score = round(sum(scores) / len(scores), 4)
         history.append({"epoch": epoch, "loss": round(total / max(batches, 1), 4), "val_recall_at_10": score})
-        log(f"epoch {epoch} loss {total / max(batches, 1):.4f} val R@10 {score}", flush=True)
+        if epoch % log_every == 0:
+            log(f"epoch {epoch} loss {total / max(batches, 1):.4f} val R@10 {score}", flush=True)
         if score > best_score:
             best_score, best_epoch, best_state = score, epoch, copy.deepcopy(head.state_dict())
         elif epoch - best_epoch >= patience:
@@ -358,22 +366,106 @@ def cached_views(api, token, captions, encoder, folder):
     return views
 
 
-def translate_to_vietnamese(texts, device, batch: int = 96):
-    import torch
+def load_nllb(device):
     from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
     tokenizer = AutoTokenizer.from_pretrained(TRANSLATOR, src_lang="eng_Latn")
     model = AutoModelForSeq2SeqLM.from_pretrained(TRANSLATOR).to(device).eval().half()
-    bos = tokenizer.convert_tokens_to_ids("vie_Latn")
+    return tokenizer, model, tokenizer.convert_tokens_to_ids("vie_Latn")
+
+
+def nllb_generate(tokenizer, model, bos, texts, device):
+    import torch
+
+    tokens = tokenizer(texts, padding=True, truncation=True, max_length=128, return_tensors="pt").to(device)
+    with torch.no_grad():
+        generated = model.generate(**tokens, forced_bos_token_id=bos, max_length=128, num_beams=1)
+    return tokenizer.batch_decode(generated, skip_special_tokens=True)
+
+
+def translate_to_vietnamese(texts, device, batch: int = 96):
+    import torch
+
+    tokenizer, model, bos = load_nllb(device)
+    output = []
+    for start in range(0, len(texts), batch):
+        output += nllb_generate(tokenizer, model, bos, texts[start:start + batch], device)
+    del model
+    torch.cuda.empty_cache()
+    return output
+
+
+def vinai_translate(texts, device, batch: int = 64):
+    """A second translator from another model family, kept out of training so evaluation stays independent."""
+    import torch
+    from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(EVAL_TRANSLATOR, src_lang="en_XX")
+    model = AutoModelForSeq2SeqLM.from_pretrained(EVAL_TRANSLATOR).to(device).eval().half()
+    start_token = tokenizer.convert_tokens_to_ids("vi_VN")
     output = []
     with torch.no_grad():
         for start in range(0, len(texts), batch):
             tokens = tokenizer(texts[start:start + batch], padding=True, truncation=True, max_length=128, return_tensors="pt").to(device)
-            generated = model.generate(**tokens, forced_bos_token_id=bos, max_length=128, num_beams=1)
+            generated = model.generate(**tokens, decoder_start_token_id=start_token, num_beams=4, early_stopping=True, max_length=128)
             output += tokenizer.batch_decode(generated, skip_special_tokens=True)
     del model
     torch.cuda.empty_cache()
     return output
+
+
+def cached_vietnamese(api, rows, english, translate, folder, download, part_size: int = 100_000, batch: int = 512):
+    """Translate in resumable parts, longest texts last, so a lost session only repeats one part."""
+    import numpy as np
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    existing = set(api.list_repo_files(REPO, repo_type="dataset"))
+    order = np.argsort([len(text) for text in english], kind="stable")
+    output = [None] * len(english)
+    started = time.time()
+    for part, begin in enumerate(range(0, len(order), part_size)):
+        chosen = order[begin:begin + part_size]
+        name = f"{VI_CACHE}/part-{part:05d}.parquet"
+        if name in existing:
+            table = pq.read_table(download(name))
+            if table["row"].to_pylist() != rows[chosen].tolist():
+                raise RuntimeError(f"{name} does not match the current row order")
+            translated = table["vi"].to_pylist()
+        else:
+            translated = []
+            for start in range(0, len(chosen), batch):
+                translated += translate([english[index] for index in chosen[start:start + batch]])
+            local = Path(folder) / f"vi-{part}.parquet"
+            pq.write_table(pa.table({"row": rows[chosen].tolist(), "vi": translated}), local)
+            api.upload_file(path_or_fileobj=str(local), path_in_repo=name, repo_id=REPO, repo_type="dataset")
+        for index, text in zip(chosen, translated):
+            output[index] = text
+        print(f"translated part {part} {min(begin + part_size, len(order))}/{len(order)} in {time.time() - started:.0f}s", flush=True)
+    if any(text is None for text in output):
+        raise RuntimeError("some rows were not translated")
+    return output
+
+
+def fresh_test_rows(splits, count: int = 20000, used_count: int = 20000):
+    """Query rows stage 2 never looked at. Most of the test split stays reserved for later stages."""
+    import numpy as np
+
+    test = np.flatnonzero(splits == "test")
+    used = np.random.default_rng(11).choice(test, used_count, replace=False)
+    remaining = np.setdiff1d(test, used)
+    return np.sort(np.random.default_rng(12).choice(remaining, count, replace=False))
+
+
+def nearest_train_similarity(query, video, train_rows, batch: int = 512):
+    import torch
+
+    gallery = video[train_rows]
+    return torch.cat([(query[start:start + batch] @ gallery.T).max(1).values for start in range(0, len(query), batch)])
+
+
+def short(summary: dict) -> dict:
+    return {key: summary[key] for key in ("recall_at_1", "recall_at_10", "recall_at_10_ci95", "median_rank", "queries")}
 
 
 def leakage_audit(captions, splits, video, device, sample: int = 2000) -> dict:
@@ -478,3 +570,111 @@ def run_stage2(token: str) -> None:
     print("=== RESULT ===", flush=True)
     print(json.dumps(report, ensure_ascii=False), flush=True)
     print("STAGE 2 DONE", flush=True)
+
+
+def run_stage2b(token: str) -> None:
+    if not token.startswith("hf_"):
+        print("Paste a Hugging Face token into the box above.")
+        return
+    os.environ["HF_TOKEN"] = token
+    os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
+    ensure_packages()
+    check_text_stack()
+    import numpy as np
+    import torch
+    from huggingface_hub import HfApi, hf_hub_download
+
+    if not torch.cuda.is_available():
+        raise RuntimeError("Turn on the GPU in the notebook specs first.")
+    device, started = "cuda", time.time()
+    api = HfApi(token=token)
+    work = tempfile.mkdtemp(prefix="openvid-")
+    download = lambda name: hf_hub_download(REPO, name, repo_type="dataset", token=token, local_dir=work)
+    encoder = TextEncoder(device)
+    print("preflight NLLB", translate_to_vietnamese(["A dog runs on the beach."], device), flush=True)
+    print("preflight VinAI", vinai_translate(["A dog runs on the beach."], device), flush=True)
+    captions, paths, vectors = load_features(token, work)
+    group_ids, splits = split_rows(paths)
+    arrays = cached_views(api, token, captions, encoder, work)
+    firsts = [first_sentence(caption) for caption in captions]
+    trainval = np.flatnonzero(splits != "test")
+    english = [firsts[row] for row in trainval]
+    tokenizer, nllb, bos = load_nllb(device)
+    vietnamese = cached_vietnamese(api, trainval, english, lambda texts: nllb_generate(tokenizer, nllb, bos, texts, device), work, download)
+    del nllb
+    torch.cuda.empty_cache()
+    if VI_VECTORS in set(api.list_repo_files(REPO, repo_type="dataset")):
+        encoded_vi = np.load(download(VI_VECTORS))
+    else:
+        encoded_vi = encoder(vietnamese)
+        local = Path(work) / "vi_first.npy"
+        np.save(local, encoded_vi)
+        api.upload_file(path_or_fileobj=str(local), path_in_repo=VI_VECTORS, repo_id=REPO, repo_type="dataset")
+    if len(encoded_vi) != len(trainval):
+        raise RuntimeError("cached Vietnamese vectors do not match the train and validation rows")
+    full_vi = np.zeros_like(arrays["first"])
+    full_vi[trainval] = encoded_vi
+    video = torch.as_tensor(vectors, device=device)
+    views = {name: torch.as_tensor(values, device=device) for name, values in arrays.items()}
+    views["vi"] = torch.as_tensor(full_vi, device=device)
+    groups = torch.as_tensor(group_ids, device=device)
+    index = {name: torch.as_tensor(np.flatnonzero(splits == name), device=device) for name in ("train", "val")}
+    english_views = {name: views[name] for name in VIEWS}
+    report = {"gallery_clips": len(video), "translation_samples": [{"en": en[:120], "vi": vi[:120]} for en, vi in list(zip(english, vietnamese))[::140000]]}
+    ridge, report["ridge_penalty"] = choose_ridge(views, video, index["train"], index["val"])
+    plans = {
+        "linear_infonce_en": (english_views, 0, ("first",)),
+        "mlp_en": (english_views, 4096, ("first",)),
+        "linear_infonce_en_vi": (views, 0, ("first", "vi")),
+        "mlp_en_vi": (views, 4096, ("first", "vi")),
+    }
+    systems = {"ridge_en": lambda query: apply_linear(query, ridge)}
+    report["best_validation"] = {}
+    for name, (train_views, hidden, val_views) in plans.items():
+        print("TRAINING", name, flush=True)
+        head, scale, history = train_head(train_views, video, groups, index["train"], index["val"], hidden=hidden, val_views=val_views, log_every=10)
+        systems[name] = head
+        report["best_validation"][name] = max(item["val_recall_at_10"] for item in history)
+        checkpoint = Path(work) / f"{name}.pt"
+        torch.save({"state_dict": head.state_dict(), "text_model": TEXT_MODEL, "scale": scale, "hidden": hidden}, checkpoint)
+        api.upload_file(path_or_fileobj=str(checkpoint), path_in_repo=f"models/{name}.pt", repo_id=REPO, repo_type="dataset")
+    test = fresh_test_rows(splits)
+    rows = torch.as_tensor(test, device=device)
+    train_rows = index["train"]
+    nearest = nearest_train_similarity(video[rows], video, train_rows)
+    clean = nearest <= 0.98
+    report["fresh_test_near_duplicate_share"] = round(float((~clean).float().mean()), 4)
+    report["english_fresh_test"] = {}
+    with torch.no_grad():
+        for name, system in systems.items():
+            ranks = ranks_of(system(views["first"][rows]), video, rows)
+            report["english_fresh_test"][name] = {
+                "first_sentence": short(summarize(ranks)),
+                "first_sentence_without_near_duplicates": short(summarize(ranks[clean])),
+                "full_caption": short(summarize(ranks_of(system(views["full"][rows]), video, rows))),
+            }
+    print(json.dumps(report["english_fresh_test"]), flush=True)
+    subset = np.random.default_rng(13).permutation(test)[:5000]
+    source = [firsts[row] for row in subset]
+    independent, same_translator = vinai_translate(source, device), translate_to_vietnamese(source, device)
+    report["independent_translation_samples"] = [{"en": en[:120], "vi": vi[:120]} for en, vi in zip(source[:6], independent[:6])]
+    queries = {
+        "en": torch.as_tensor(encoder(source), device=device),
+        "vi_independent_translator": torch.as_tensor(encoder(independent), device=device),
+        "vi_training_translator": torch.as_tensor(encoder(same_translator), device=device),
+    }
+    report["bge_en_vi_mean_cosine"] = round(float((queries["en"] * queries["vi_independent_translator"]).sum(1).mean()), 4)
+    targets = torch.as_tensor(subset, device=device)
+    report["language_test_5000_queries"] = {}
+    with torch.no_grad():
+        for name, system in systems.items():
+            report["language_test_5000_queries"][name] = {language: short(summarize(ranks_of(system(query), video, targets))) for language, query in queries.items()}
+    language = report["language_test_5000_queries"]["mlp_en_vi"]
+    report["goal_vi_over_en_recall_at_10"] = round(language["vi_independent_translator"]["recall_at_10"] / language["en"]["recall_at_10"], 4)
+    report["minutes"] = round((time.time() - started) / 60, 1)
+    path = Path(work) / "stage2b_metrics.json"
+    path.write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
+    api.upload_file(path_or_fileobj=str(path), path_in_repo="reports/stage2b_metrics.json", repo_id=REPO, repo_type="dataset")
+    print("=== RESULT ===", flush=True)
+    print(json.dumps(report, ensure_ascii=False), flush=True)
+    print("STAGE 2B DONE", flush=True)
