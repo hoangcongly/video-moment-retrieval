@@ -24,7 +24,7 @@ TEXT_MODEL = "BAAI/bge-m3"
 TEXT_CACHE = "text/bge-m3-256"
 VIEWS = ("full", "first", "span")
 TRANSLATOR = "facebook/nllb-200-distilled-600M"
-PACKAGES = ["huggingface_hub>=1.5,<2", "transformers>=4.51", "torch", "pyarrow", "numpy", "sentencepiece", "protobuf", "accelerate"]
+PACKAGES = ["huggingface_hub>=1.5,<2", "transformers>=4.51", "torch", "torchvision", "pyarrow", "numpy", "sentencepiece", "protobuf", "accelerate"]
 SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+")
 CLIP_SUFFIX = re.compile(r"(_\d+)?\.mp4$")
 
@@ -62,12 +62,14 @@ def prefer_site_of(anchor: str, shadowed: tuple[str, ...]) -> str:
 
 
 def check_text_stack() -> None:
-    site_folder = prefer_site_of("transformers", ("huggingface_hub", "transformers"))
+    site_folder = prefer_site_of("transformers", ("huggingface_hub", "transformers", "torchvision"))
     import huggingface_hub
+    import torchvision
     import transformers
+    from transformers import M2M100ForConditionalGeneration, XLMRobertaModel  # noqa: F401
 
     print("huggingface_hub", huggingface_hub.__version__, huggingface_hub.__file__, flush=True)
-    print("transformers", transformers.__version__, flush=True)
+    print("transformers", transformers.__version__, "torchvision", torchvision.__version__, flush=True)
     if not huggingface_hub.__file__.startswith(site_folder):
         raise RuntimeError(f"huggingface_hub loaded from {huggingface_hub.__file__}, expected {site_folder}")
 
@@ -418,11 +420,13 @@ def run_stage2(token: str) -> None:
         raise RuntimeError("Turn on the GPU in the notebook specs first.")
     device, started = "cuda", time.time()
     api = HfApi(token=token)
+    encoder = TextEncoder(device)
+    print("preflight encoder", encoder(["một người đàn ông đội nón lá"]).shape, flush=True)
+    print("preflight translation", translate_to_vietnamese(["A dog runs on the beach."], device), flush=True)
     work = tempfile.mkdtemp(prefix="openvid-")
     captions, paths, vectors = load_features(token, work)
     group_ids, splits = split_rows(paths)
     print({name: int((splits == name).sum()) for name in ("train", "val", "test")}, "source videos", int(group_ids.max()) + 1, flush=True)
-    encoder = TextEncoder(device)
     arrays = cached_views(api, token, captions, encoder, work)
     report = {"caption_identity_check": caption_identity_check(arrays, vectors)}
     print("caption identity", report["caption_identity_check"], flush=True)
