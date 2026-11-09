@@ -245,3 +245,54 @@ def test_translation_cache_from_another_row_order_is_refused(tmp_path):
     with pytest.raises(RuntimeError, match="row order"):
         stage.cached_vietnamese(api, np.asarray([7, 8]), ["a", "bb"], lambda texts: texts, tmp_path, download, part_size=2, batch=2)
 
+
+def test_third_test_rows_avoid_both_earlier_query_sets():
+    splits = np.asarray(["test"] * 1000)
+    test = np.flatnonzero(splits == "test")
+    first = np.random.default_rng(11).choice(test, 300, replace=False)
+    remaining = np.setdiff1d(test, first)
+    second = np.random.default_rng(12).choice(remaining, 300, replace=False)
+    third = stage.third_test_rows(splits, count=200, used_count=300, second_count=300).tolist()
+    assert len(set(third)) == 200 and not set(third) & (set(first.tolist()) | set(second.tolist()))
+
+
+def _bilingual(seed=1):
+    torch.manual_seed(seed)
+    english = unit(torch.randn(1200, 16))
+    return english, unit(english + 0.3 * torch.randn(1200, 16)), unit(english @ torch.randn(16, 16))
+
+
+def test_view_weights_and_consistency_train_on_requested_views():
+    english, vietnamese, video = _bilingual()
+    views = {"first": english, "vi": vietnamese}
+    head, _, history = stage.train_head(
+        views, video, torch.arange(1200), torch.arange(1000), torch.arange(1000, 1200), epochs=30, batch=256, hidden=0,
+        view_weights={"first": 0.2, "vi": 0.8}, consistency=1.0, val_views=("first", "vi"), patience=30, log=lambda *a, **k: None,
+    )
+    assert history[-1]["loss"] < history[0]["loss"] and max(item["val_recall_at_10"] for item in history) > 0.5
+
+
+def test_consistency_pulls_the_two_languages_together():
+    english, vietnamese, video = _bilingual()
+    views = {"first": english, "vi": vietnamese}
+
+    def agreement(weight):
+        head, _, _ = stage.train_head(
+            views, video, torch.arange(1200), torch.arange(1000), torch.arange(1000, 1200), epochs=25, batch=256, hidden=64,
+            consistency=weight, patience=25, log=lambda *a, **k: None,
+        )
+        with torch.no_grad():
+            return (head(english[1000:]) * head(vietnamese[1000:])).sum(1).mean().item()
+
+    assert agreement(5.0) > agreement(0.0)
+
+
+def test_validation_can_use_a_lookup_that_training_never_sees():
+    english, vietnamese, video = _bilingual()
+    lookup = {"held_out": vietnamese}
+    _, _, history = stage.train_head(
+        {"first": english}, video, torch.arange(1200), torch.arange(1000), torch.arange(1000, 1200), epochs=2, batch=256, hidden=0,
+        val_views=("held_out",), val_lookup=lookup, log=lambda *a, **k: None,
+    )
+    assert len(history) == 2
+

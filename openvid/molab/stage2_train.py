@@ -214,7 +214,7 @@ def choose_ridge(views, video, train, val, penalties=(1e-2, 1e-1, 1.0, 10.0, 100
     return best[2], best[1]
 
 
-def train_head(views, video, groups, train, val, epochs=60, batch=16384, lr=1e-3, hidden=4096, patience=8, seed=7, log=print, val_views=("first",), log_every=1):
+def train_head(views, video, groups, train, val, epochs=60, batch=16384, lr=1e-3, hidden=4096, patience=8, seed=7, log=print, val_views=("first",), log_every=1, view_weights=None, consistency=0.0, val_lookup=None):
     import copy
     import math
 
@@ -228,6 +228,8 @@ def train_head(views, video, groups, train, val, epochs=60, batch=16384, lr=1e-3
     steps = max(1, epochs * (len(train) // batch or 1))
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, steps)
     names = list(views)
+    probabilities = None if view_weights is None else torch.tensor([view_weights[name] for name in names], device=device, dtype=torch.float32)
+    val_source = val_lookup if val_lookup is not None else views
     targets_val = torch.arange(len(val), device=device)
     best_score, best_state, best_epoch, history = -1.0, None, -1, []
     for epoch in range(epochs):
@@ -237,12 +239,18 @@ def train_head(views, video, groups, train, val, epochs=60, batch=16384, lr=1e-3
         batches = 0
         for start in range(0, max(len(order) - batch + 1, 1), batch):
             index = order[start:start + batch]
-            pick = torch.randint(len(names), (len(index),), device=device)
+            if probabilities is None:
+                pick = torch.randint(len(names), (len(index),), device=device)
+            else:
+                pick = torch.multinomial(probabilities, len(index), replacement=True)
             query = torch.zeros(len(index), video.shape[1], device=device)
             for position, name in enumerate(names):
                 chosen = pick == position
                 query[chosen] = views[name][index[chosen]]
             loss = contrastive_loss(head(query), video[index], log_scale.exp().clamp(max=100.0), groups[index])
+            if consistency > 0:
+                agreement = (head(views["first"][index]) * head(views["vi"][index])).sum(1)
+                loss = loss + consistency * (1 - agreement).mean()
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
@@ -251,7 +259,7 @@ def train_head(views, video, groups, train, val, epochs=60, batch=16384, lr=1e-3
             batches += 1
         head.eval()
         with torch.no_grad():
-            scores = [summarize(ranks_of(head(views[name][val]), video[val], targets_val), resamples=1)["recall_at_10"] for name in val_views]
+            scores = [summarize(ranks_of(head(val_source[name][val]), video[val], targets_val), resamples=1)["recall_at_10"] for name in val_views]
             score = round(sum(scores) / len(scores), 4)
         history.append({"epoch": epoch, "loss": round(total / max(batches, 1), 4), "val_recall_at_10": score})
         if epoch % log_every == 0:
@@ -395,26 +403,37 @@ def translate_to_vietnamese(texts, device, batch: int = 96):
     return output
 
 
-def vinai_translate(texts, device, batch: int = 64):
-    """A second translator from another model family, kept out of training so evaluation stays independent."""
-    import torch
+def load_vinai(device):
     from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
     tokenizer = AutoTokenizer.from_pretrained(EVAL_TRANSLATOR, src_lang="en_XX")
     model = AutoModelForSeq2SeqLM.from_pretrained(EVAL_TRANSLATOR).to(device).eval().half()
-    start_token = tokenizer.convert_tokens_to_ids("vi_VN")
-    output = []
+    return tokenizer, model, tokenizer.convert_tokens_to_ids("vi_VN")
+
+
+def vinai_generate(tokenizer, model, start_token, texts, device, beams: int = 4):
+    import torch
+
+    tokens = tokenizer(texts, padding=True, truncation=True, max_length=128, return_tensors="pt").to(device)
     with torch.no_grad():
-        for start in range(0, len(texts), batch):
-            tokens = tokenizer(texts[start:start + batch], padding=True, truncation=True, max_length=128, return_tensors="pt").to(device)
-            generated = model.generate(**tokens, decoder_start_token_id=start_token, num_beams=4, early_stopping=True, max_length=128)
-            output += tokenizer.batch_decode(generated, skip_special_tokens=True)
+        generated = model.generate(**tokens, decoder_start_token_id=start_token, num_beams=beams, early_stopping=beams > 1, max_length=128)
+    return tokenizer.batch_decode(generated, skip_special_tokens=True)
+
+
+def vinai_translate(texts, device, batch: int = 64):
+    """A second translator from another model family, kept out of training so evaluation stays independent."""
+    import torch
+
+    tokenizer, model, start_token = load_vinai(device)
+    output = []
+    for start in range(0, len(texts), batch):
+        output += vinai_generate(tokenizer, model, start_token, texts[start:start + batch], device)
     del model
     torch.cuda.empty_cache()
     return output
 
 
-def cached_vietnamese(api, rows, english, translate, folder, download, part_size: int = 100_000, batch: int = 512):
+def cached_vietnamese(api, rows, english, translate, folder, download, part_size: int = 100_000, batch: int = 512, cache: str = VI_CACHE):
     """Translate in resumable parts, longest texts last, so a lost session only repeats one part."""
     import numpy as np
     import pyarrow as pa
@@ -426,7 +445,7 @@ def cached_vietnamese(api, rows, english, translate, folder, download, part_size
     started = time.time()
     for part, begin in enumerate(range(0, len(order), part_size)):
         chosen = order[begin:begin + part_size]
-        name = f"{VI_CACHE}/part-{part:05d}.parquet"
+        name = f"{cache}/part-{part:05d}.parquet"
         if name in existing:
             table = pq.read_table(download(name))
             if table["row"].to_pylist() != rows[chosen].tolist():
@@ -494,6 +513,56 @@ def caption_identity_check(views, video, sample: int = 2000) -> dict:
     upper = np.triu_indices(sample, 1)
     rsa = float(np.corrcoef((first @ first.T)[upper], (second @ second.T)[upper])[0, 1])
     return {"mean_cosine": round(mean_cosine, 4), "rsa": round(rsa, 4)}
+
+
+def cached_encoding(api, name, texts, encoder, folder, download):
+    import numpy as np
+
+    if name in set(api.list_repo_files(REPO, repo_type="dataset")):
+        encoded = np.load(download(name))
+    else:
+        encoded = encoder(texts)
+        local = Path(folder) / Path(name).name
+        np.save(local, encoded)
+        api.upload_file(path_or_fileobj=str(local), path_in_repo=name, repo_id=REPO, repo_type="dataset")
+    if len(encoded) != len(texts):
+        raise RuntimeError(f"{name} has {len(encoded)} rows, expected {len(texts)}")
+    return encoded
+
+
+def load_bilingual(api, token, encoder, work, device, download) -> dict:
+    import numpy as np
+    import torch
+
+    captions, paths, vectors = load_features(token, work)
+    group_ids, splits = split_rows(paths)
+    arrays = cached_views(api, token, captions, encoder, work)
+    firsts = [first_sentence(caption) for caption in captions]
+    trainval = np.flatnonzero(splits != "test")
+    english = [firsts[row] for row in trainval]
+    tokenizer, nllb, bos = load_nllb(device)
+    vietnamese = cached_vietnamese(api, trainval, english, lambda texts: nllb_generate(tokenizer, nllb, bos, texts, device), work, download)
+    del nllb
+    torch.cuda.empty_cache()
+    encoded_vi = cached_encoding(api, VI_VECTORS, vietnamese, encoder, work, download)
+    full_vi = np.zeros_like(arrays["first"])
+    full_vi[trainval] = encoded_vi
+    return {
+        "captions": captions, "firsts": firsts, "group_ids": group_ids, "splits": splits, "vectors": vectors,
+        "arrays": arrays, "english": english, "vietnamese": vietnamese, "full_vi": full_vi,
+    }
+
+
+def third_test_rows(splits, count: int = 5000, used_count: int = 20000, second_count: int = 20000):
+    """Rows that neither stage 2 nor stage 2b used as queries."""
+    import numpy as np
+
+    test = np.flatnonzero(splits == "test")
+    used = np.random.default_rng(11).choice(test, used_count, replace=False)
+    remaining = np.setdiff1d(test, used)
+    second = np.random.default_rng(12).choice(remaining, second_count, replace=False)
+    left = np.setdiff1d(remaining, second)
+    return np.sort(np.random.default_rng(14).choice(left, count, replace=False))
 
 
 def run_stage2(token: str) -> None:
@@ -593,27 +662,9 @@ def run_stage2b(token: str) -> None:
     encoder = TextEncoder(device)
     print("preflight NLLB", translate_to_vietnamese(["A dog runs on the beach."], device), flush=True)
     print("preflight VinAI", vinai_translate(["A dog runs on the beach."], device), flush=True)
-    captions, paths, vectors = load_features(token, work)
-    group_ids, splits = split_rows(paths)
-    arrays = cached_views(api, token, captions, encoder, work)
-    firsts = [first_sentence(caption) for caption in captions]
-    trainval = np.flatnonzero(splits != "test")
-    english = [firsts[row] for row in trainval]
-    tokenizer, nllb, bos = load_nllb(device)
-    vietnamese = cached_vietnamese(api, trainval, english, lambda texts: nllb_generate(tokenizer, nllb, bos, texts, device), work, download)
-    del nllb
-    torch.cuda.empty_cache()
-    if VI_VECTORS in set(api.list_repo_files(REPO, repo_type="dataset")):
-        encoded_vi = np.load(download(VI_VECTORS))
-    else:
-        encoded_vi = encoder(vietnamese)
-        local = Path(work) / "vi_first.npy"
-        np.save(local, encoded_vi)
-        api.upload_file(path_or_fileobj=str(local), path_in_repo=VI_VECTORS, repo_id=REPO, repo_type="dataset")
-    if len(encoded_vi) != len(trainval):
-        raise RuntimeError("cached Vietnamese vectors do not match the train and validation rows")
-    full_vi = np.zeros_like(arrays["first"])
-    full_vi[trainval] = encoded_vi
+    data = load_bilingual(api, token, encoder, work, device, download)
+    captions, firsts, group_ids, splits, vectors, arrays = (data[key] for key in ("captions", "firsts", "group_ids", "splits", "vectors", "arrays"))
+    english, vietnamese, full_vi = data["english"], data["vietnamese"], data["full_vi"]
     video = torch.as_tensor(vectors, device=device)
     views = {name: torch.as_tensor(values, device=device) for name, values in arrays.items()}
     views["vi"] = torch.as_tensor(full_vi, device=device)
@@ -678,3 +729,91 @@ def run_stage2b(token: str) -> None:
     print("=== RESULT ===", flush=True)
     print(json.dumps(report, ensure_ascii=False), flush=True)
     print("STAGE 2B DONE", flush=True)
+
+
+def run_stage2c(token: str) -> None:
+    if not token.startswith("hf_"):
+        print("Paste a Hugging Face token into the box above.")
+        return
+    os.environ["HF_TOKEN"] = token
+    os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
+    ensure_packages()
+    check_text_stack()
+    import numpy as np
+    import torch
+    from huggingface_hub import HfApi, hf_hub_download
+
+    if not torch.cuda.is_available():
+        raise RuntimeError("Turn on the GPU in the notebook specs first.")
+    device, started = "cuda", time.time()
+    api = HfApi(token=token)
+    work = tempfile.mkdtemp(prefix="openvid-")
+    download = lambda name: hf_hub_download(REPO, name, repo_type="dataset", token=token, local_dir=work)
+    encoder = TextEncoder(device)
+    data = load_bilingual(api, token, encoder, work, device, download)
+    firsts, splits = data["firsts"], data["splits"]
+    val_rows = np.flatnonzero(splits == "val")
+    val_english = [firsts[row] for row in val_rows]
+    vinai_tokenizer, vinai_model, start_token = load_vinai(device)
+    val_vi = cached_vietnamese(
+        api, val_rows, val_english, lambda texts: vinai_generate(vinai_tokenizer, vinai_model, start_token, texts, device, beams=1),
+        work, download, batch=256, cache="vi/vinai-first-val",
+    )
+    del vinai_model
+    torch.cuda.empty_cache()
+    full_val_vi = np.zeros_like(data["full_vi"])
+    full_val_vi[val_rows] = cached_encoding(api, "text/bge-m3-256/vi_vinai_val.npy", val_vi, encoder, work, download)
+    video = torch.as_tensor(data["vectors"], device=device)
+    views = {name: torch.as_tensor(values, device=device) for name, values in data["arrays"].items()}
+    views["vi"] = torch.as_tensor(data["full_vi"], device=device)
+    groups = torch.as_tensor(data["group_ids"], device=device)
+    train = torch.as_tensor(np.flatnonzero(splits == "train"), device=device)
+    val = torch.as_tensor(val_rows, device=device)
+    val_lookup = {"first": views["first"], "vi_independent": torch.as_tensor(full_val_vi, device=device)}
+    heavy = {"full": 1 / 6, "first": 1 / 6, "span": 1 / 6, "vi": 1 / 2}
+    candidates = {
+        "uniform_views": {"view_weights": None, "consistency": 0.0},
+        "half_vietnamese": {"view_weights": heavy, "consistency": 0.0},
+        "half_vietnamese_consistency_1": {"view_weights": heavy, "consistency": 1.0},
+        "half_vietnamese_consistency_5": {"view_weights": heavy, "consistency": 5.0},
+    }
+    trained, report = {}, {"candidates_tried": len(candidates), "validation": {}}
+    for name, options in candidates.items():
+        print("TRAINING", name, flush=True)
+        head, scale, history = train_head(views, video, groups, train, val, val_views=("first", "vi_independent"), val_lookup=val_lookup, log_every=10, **options)
+        trained[name] = (head, scale)
+        with torch.no_grad():
+            targets = torch.arange(len(val), device=device)
+            scores = {key: summarize(ranks_of(head(values[val]), video[val], targets), resamples=1)["recall_at_10"] for key, values in val_lookup.items()}
+        report["validation"][name] = {**scores, "mean": round(sum(scores.values()) / 2, 4), "epochs": len(history)}
+        print(name, report["validation"][name], flush=True)
+    selected = max(report["validation"], key=lambda name: report["validation"][name]["mean"])
+    report["selected_on_validation"] = selected
+    head, scale = trained[selected]
+    checkpoint = Path(work) / "query_head_vi.pt"
+    torch.save({"state_dict": head.state_dict(), "text_model": TEXT_MODEL, "scale": scale, "hidden": 4096, "options": candidates[selected]}, checkpoint)
+    api.upload_file(path_or_fileobj=str(checkpoint), path_in_repo="models/query_head_vi.pt", repo_id=REPO, repo_type="dataset")
+    test = third_test_rows(splits)
+    source = [firsts[row] for row in test]
+    independent = vinai_translate(source, device)
+    same_translator = translate_to_vietnamese(source, device)
+    queries = {
+        "en": torch.as_tensor(encoder(source), device=device),
+        "vi_independent_translator": torch.as_tensor(encoder(independent), device=device),
+        "vi_training_translator": torch.as_tensor(encoder(same_translator), device=device),
+    }
+    targets = torch.as_tensor(test, device=device)
+    report["unused_test_5000_queries"] = {}
+    with torch.no_grad():
+        for name in dict.fromkeys(("uniform_views", selected)):
+            system = trained[name][0]
+            report["unused_test_5000_queries"][name] = {language: short(summarize(ranks_of(system(query), video, targets))) for language, query in queries.items()}
+    chosen = report["unused_test_5000_queries"][selected]
+    report["goal_vi_over_en_recall_at_10"] = round(chosen["vi_independent_translator"]["recall_at_10"] / chosen["en"]["recall_at_10"], 4)
+    report["minutes"] = round((time.time() - started) / 60, 1)
+    path = Path(work) / "stage2c_metrics.json"
+    path.write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
+    api.upload_file(path_or_fileobj=str(path), path_in_repo="reports/stage2c_metrics.json", repo_id=REPO, repo_type="dataset")
+    print("=== RESULT ===", flush=True)
+    print(json.dumps(report, ensure_ascii=False), flush=True)
+    print("STAGE 2C DONE", flush=True)
