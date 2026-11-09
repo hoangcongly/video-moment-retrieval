@@ -454,7 +454,7 @@ def test_dong_trong_trong_file_bi_bo_qua(tmp_path):
 
 def test_ts_KHONG_co_mui_gio_van_so_duoc(tmp_path):
     """Dòng sửa tay thường mất offset — so với dòng có offset không được ném TypeError."""
-    append_label(mot_nhan(label="correct", ts="2026-08-14T10:00:00"), tmp_path)
+    append_label(mot_nhan(label="correct", ts="2026-08-13T10:00:00"), tmp_path)
     append_label(mot_nhan(label="wrong", ts="2026-08-14T11:00:00+07:00"), tmp_path)
     doc = load_labels(tmp_path)
     assert len(doc) == 1 and doc[0].label == "wrong"
