@@ -116,7 +116,7 @@ def _timestamp_map() -> dict[str, tuple[int, int]]:
     """video_id → (fps_num, fps_den).
 
     ⚠️ fps phải giữ dạng PHÂN SỐ: 29.97 = 30000/1001. Làm tròn thành 30 thì sau
-    10 phút lệch ~18 frame — đủ trượt mọi cửa sổ đáp án (CLAUDE.md mục 4).
+    10 phút lệch ~18 frame — đủ trượt mọi cửa sổ đáp án (docs/handbook.md mục 4).
     """
     import pandas as pd
 

@@ -3,7 +3,7 @@
 Vì sao có file này thay vì sửa thẳng clip_model.py: đổi encoder là đổi cả không
 gian vector. Nếu ghi đè cấu hình CLIP mà kết quả tệ hơn thì không còn đường lùi,
 và lỗi loại này KHÔNG crash — nó trả kết quả sai với điểm cosine trông bình
-thường (CLAUDE.md mục 12). Giữ hai cấu hình song song thì A/B được và quay đầu
+thường (docs/handbook.md mục 12). Giữ hai cấu hình song song thì A/B được và quay đầu
 bằng một biến môi trường.
 
 Bằng chứng chọn model (đo trên hồ 44 video, cùng anchor, cùng tập keyframe):

@@ -141,7 +141,7 @@ def _split_events_heuristic(query_vi: str) -> list[str]:
     """Tách N sự kiện KHÔNG cần LLM — lưới an toàn cuối khi _parse_events_llm()
     hỏng (mạng/API lỗi, LLM trả JSON hỏng, hoặc tách được <2 sự kiện).
 
-    Đoán còn hơn bỏ trống (CLAUDE.md §5.3): thử lần lượt các dấu hiệu tuần tự
+    Đoán còn hơn bỏ trống (docs/handbook.md §5.3): thử lần lượt các dấu hiệu tuần tự
     tiếng Việt RÕ RÀNG nhất trước — câu TRAKE thường được viết đúng như một
     danh sách sự kiện nối bằng dấu câu (xem TR01/TR02 dev-set: nối bằng " . ").
     Không có dấu hiệu nào tách được ≥2 phần → chẻ đôi theo số từ (đoán N=2,
@@ -808,7 +808,7 @@ def trake_search(
         # C4.4 — toàn bộ N search riêng lẻ đều rỗng (ES/Milvus tạm chết CHO CẢ
         # N sự kiện, hoặc index thật sự không có gì khớp). Thử MỘT lần search
         # cứu cánh bằng câu ghép toàn bộ sự kiện — chấp nhận có thể bị CLIP cắt
-        # cụt do vượt 77 token (bất biến CLAUDE.md #4, xem cảnh báo đầu file)
+        # cụt do vượt 77 token (bất biến docs/handbook.md #4, xem cảnh báo đầu file)
         # vì có ứng viên (dù yếu) còn hơn 0 tuyệt đối. Không đụng nhánh bình
         # thường ở trên — chỉ kích hoạt khi rỗng HOÀN TOÀN.
         print(f"  [cảnh báo] trake_search(): 0 video ứng viên từ {n} tìm kiếm riêng lẻ "

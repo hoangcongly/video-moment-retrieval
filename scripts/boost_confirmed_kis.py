@@ -3,7 +3,7 @@
 Vì sao cần: pipeline xếp hạng theo shot nên một video đúng có thể chỉ được 2-3
 dòng trong 100 slot — không đủ phủ cửa sổ đáp án [s,e]. Khi người/agent đã soi
 ảnh và chắc chắn video nào đúng, "sai video = 0 điểm" không còn là rủi ro chính;
-rủi ro chính là trượt cửa sổ frame. CLAUDE.md §7: frame_id nộp KHÔNG cần là
+rủi ro chính là trượt cửa sổ frame. docs/handbook.md §7: frame_id nộp KHÔNG cần là
 keyframe đã index, nên phủ dày quanh frame đã xác nhận là miễn phí.
 
 Chiến lược mỗi câu đã xác nhận:
@@ -12,7 +12,7 @@ Chiến lược mỗi câu đã xác nhận:
   - kế tiếp       : các shot khác CÙNG video (search có filter_video_id)
   - đuôi          : giữ ứng viên video khác của submission gốc làm phương án dự phòng
 
-Xen kẽ theo shot (CLAUDE.md mục 6 luật 3) vẫn được giữ ở phần giữa: mỗi shot
+Xen kẽ theo shot (docs/handbook.md mục 6 luật 3) vẫn được giữ ở phần giữa: mỗi shot
 khác chỉ góp 1 dòng trước khi vòng lại.
 
 Chạy:

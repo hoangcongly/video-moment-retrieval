@@ -50,7 +50,7 @@ thiếu, sửa môi trường/`backend/requirements.txt` trước rồi chạy l
   `python scripts/verify_clip_space.py` để đối chiếu cosine không gian CLIP.
 - Sửa format/export phải chạy test validator và tạo ZIP thử để kiểm thư mục
   gốc `submission/`.
-- Sửa retrieval chỉ promotion theo tiêu chí tune/holdout trong `AGENTS.md`,
+- Sửa retrieval chỉ promotion theo tiêu chí tune/holdout trong `docs/handbook.md`,
   đồng thời lưu config snapshot và query-level diff.
 - Trước khi kết luận hoàn thành: chạy các lệnh phù hợp, xem `git diff`, và đối
   chiếu acceptance criteria của task.

@@ -1,7 +1,7 @@
 # backend/indexing/frame_map.py — nguồn DUY NHẤT của frame_map (W0.2)
 #
 # frame_map: dict keyframe_id → frame index TRONG VIDEO — thứ BTC dùng để chấm.
-# CLAUDE.md bất biến 5: nhầm frame index với số thứ tự keyframe = 0 điểm dù đúng video.
+# docs/handbook.md bất biến 5: nhầm frame index với số thứ tự keyframe = 0 điểm dù đúng video.
 
 import pandas as pd
 from pathlib import Path

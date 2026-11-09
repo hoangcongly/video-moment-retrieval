@@ -45,7 +45,7 @@ class ShotHit:
     """Một shot ứng viên do tầng search đưa xuống.
 
     `score` chỉ dùng để XẾP HẠNG, không so với ngưỡng nào — cosine CLIP thực tế chỉ
-    quanh 0.2–0.3, đặt ngưỡng cứng là lọc sạch kết quả đúng (CLAUDE.md bất biến 6).
+    quanh 0.2–0.3, đặt ngưỡng cứng là lọc sạch kết quả đúng (docs/handbook.md bất biến 6).
 
     `best_keyframe_id` = keyframe điểm cao nhất trong shot. Đây là frame mình thực sự
     CÓ BẰNG CHỨNG, nên nó luôn được cấp slot đầu tiên của shot — không phải điểm giữa
@@ -586,7 +586,7 @@ def _draw_fresh_row(
     vì TRAKE vốn nhắm tìm MỘT video.
 
     Có chặn số lần rút: máy phát cạn thì tự dừng, nhưng để nó rút vô hạn là đặt một
-    vòng lặp không biên vào đường chạy online (CLAUDE.md bất biến 10 — mọi thứ phải
+    vòng lặp không biên vào đường chạy online (docs/handbook.md bất biến 10 — mọi thứ phải
     đo được độ trễ). Hết lượt rút mà vẫn trùng thì trả None-không-cạn: chỗ gọi bỏ
     lượt này và thử lại ở vòng sau, không giết nguồn.
     """

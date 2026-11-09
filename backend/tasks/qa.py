@@ -143,7 +143,7 @@ MAX_VIDEOS_EXPANDED = 3  # tối đa bấy nhiêu video KHÁC NHAU được mở
 # Bản trước dùng chung TOP_K_SHOTS=5 cho cả hai → `allocate()` chỉ nhận 5 shot và
 # `budget_per_shot(5)` chia [22,21,21,18,18]: 22 slot nhồi vào MỘT shot dài trung
 # vị 69 frame, trong khi KIS (top_k=100) phủ 31 shot. Shot đúng nằm ngoài top-5 là
-# R@20/R@50/R@100 bằng 0 với 95 slot còn lại bỏ không — mà `CLAUDE.md` §6 luật 1
+# R@20/R@50/R@100 bằng 0 với 95 slot còn lại bỏ không — mà `docs/handbook.md` §6 luật 1
 # nói thẳng "bỏ trống ô 51-100 là vứt điểm miễn phí".
 TOP_K_SHOTS_FOR_SLOTS = 100
 OBJECT_COUNT_MIN_SCORE = 0.5   # ngưỡng score detection tính vào phép đếm
@@ -782,7 +782,7 @@ def _object_count(es, keyframe_id: str, label_en: str) -> int | None:
 
     2. Không phân biệt "đếm được 0" với "không khớp nhãn nào". Cả hai đều ra 0,
        mà 0 khác None nên `_try_shot` nộp thẳng answer "0" — câu "có bao nhiêu
-       người" trả lời "0" và KHÔNG BAO GIỜ hỏi LLM, vì `CLAUDE.md` §5.2 quy định
+       người" trả lời "0" và KHÔNG BAO GIỜ hỏi LLM, vì `docs/handbook.md` §5.2 quy định
        "đếm → detector, KHÔNG hỏi VLM" nên đường này được tin tuyệt đối.
        Giờ: keyframe không có detection nào mang nhãn cần đếm → trả None.
     """
@@ -1296,7 +1296,7 @@ def ask_llm(
     # đó — mọi lệnh gọi trong qa.py trước bản sửa này đều để mặc định "low"
     # (dịch/mở rộng câu ngắn), tức bước quan trọng nhất của Q&A đang chạy ở
     # effort THẤP NHẤT trên backend "api" (Claude — backend thi thật, xem
-    # CLAUDE.md mục 11 "Chưa chốt: internet lúc thi"). Không crash, không lộ ở
+    # docs/handbook.md mục 11 "Chưa chốt: internet lúc thi"). Không crash, không lộ ở
     # backend "gemini" (effort không ảnh hưởng gì bên đó) — lỗi im lặng thuần
     # chất lượng câu trả lời, chỉ lộ ra khi đổi ANTHROPIC_API_KEY lúc thi.
     fingerprint = runtime_fingerprint or _qa_runtime_fingerprint_ctx.get()
@@ -1646,7 +1646,7 @@ def _shot_bu_vung_trong(candidates: list[ShotHit]) -> list[ShotHit]:
     trong shots.parquet nhưng không có ảnh nào để encode, nên tìm kiếm vector
     KHÔNG THỂ đề cử nó — không phải xếp hạng thấp mà là không tồn tại để xếp.
 
-    CLAUDE.md §7: frame nộp KHÔNG cần là keyframe đã index, chỉ cần là số
+    docs/handbook.md §7: frame nộp KHÔNG cần là keyframe đã index, chỉ cần là số
     nguyên trong video. Nên ta tự phát ra shot cho vùng trống; allocator sẽ
     cấp frame thật trong khoảng shot (`best_keyframe_id=None` là hợp lệ, xem
     ShotHit và allocator._frame_of_keyframe).

@@ -82,7 +82,7 @@ def _kis_query(img_path: str) -> tuple[str, str]:
 def _qa_pair(img_path: str, asr_text: str) -> tuple[str, str, str, list[str]]:
     """Trả (event_vi mô tả cảnh, question_vi, answer_vi, answer_variants) — answer
     LẤY THẲNG từ asr_text, KHÔNG bịa thêm chi tiết ngoài bằng chứng (bất biến
-    CLAUDE.md #6). answer_variants >= 3 cách diễn đạt cùng đáp án (GroundTruthQA
+    docs/handbook.md #6). answer_variants >= 3 cách diễn đạt cùng đáp án (GroundTruthQA
     yêu cầu — xem dev_set/tools/schema.py) để answer_matches() so khớp linh hoạt."""
     raw = llm(
         "Đây là 1 khung hình + đoạn lời thoại (ASR) TẠI ĐÚNG khoảnh khắc đó của một "

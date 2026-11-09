@@ -207,7 +207,7 @@ def test_pipeline_toan_refusal_ngan_thi_nop_cho_trong_khong_nop_sentinel(monkeyp
     (`codex/qa-last-3h`) đòi `QANoValidHypothesisError`; bản `integrate/dot3`
     cố ý bỏ đường ném lỗi đó (commit 9bbee76 + 73dbf41) vì nó để CẢ CÂU trống
     trong gói ZIP, mà BTC không phạt câu sai — bỏ trống là 0 điểm CHẮC CHẮN
-    còn nộp bừa thì vẫn còn cửa (CLAUDE.md §6 luật 1: luôn nộp đủ 100 slot).
+    còn nộp bừa thì vẫn còn cửa (docs/handbook.md §6 luật 1: luôn nộp đủ 100 slot).
 
     Giữ nguyên điều Thạch muốn bảo vệ, và đó mới là phần đáng ghim: câu từ chối
     KHÔNG được đi tiếp thành đáp án nộp. Chỉ khác chỗ hệ quả — thay vì ném lỗi

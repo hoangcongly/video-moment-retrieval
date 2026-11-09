@@ -19,7 +19,7 @@
 # bằng ES objects index (FasterRCNN detections), không đưa ảnh vào llm().
 #
 # GIỚI HẠN ĐÃ BIẾT: objects index là detection TỪNG FRAME riêng lẻ, không có
-# tracker xuyên frame (CLAUDE.md — không cài package tracking). Đếm "bao nhiêu
+# tracker xuyên frame (docs/handbook.md — không cài package tracking). Đếm "bao nhiêu
 # người" lấy max/mode qua các frame trong shot vẫn có thể sai khi người ra/vào
 # khung hình hoặc bị che khuất. Chấp nhận sai số này ở v1, ghi log confidence
 # thấp khi số đếm dao động mạnh giữa các frame trong cùng shot.
@@ -65,7 +65,7 @@ DEFAULT_EVIDENCE_TYPE = "text_first"
 # Bản trước so bằng `==` chính xác nên "people" ≠ "Person", "cars" ≠ "Car" →
 # `sum(...)` ra **0**, mà 0 lại KHÁC None nên `_try_shot` coi đó là đếm thành công
 # và nộp thẳng answer "0". Câu "có bao nhiêu người" trả lời "0", với confidence
-# tuyệt đối, vì `CLAUDE.md` §5.2 quy định "đếm → detector, KHÔNG hỏi VLM" nên
+# tuyệt đối, vì `docs/handbook.md` §5.2 quy định "đếm → detector, KHÔNG hỏi VLM" nên
 # đường này được tin không hỏi lại.
 #
 # Bảng dưới ưu tiên GIAO THÔNG và THỂ THAO — BTC đã công bố đó là nội dung chính

@@ -13,7 +13,7 @@ chấm:
     Đợt 2 — 13,6/15 → khoảng 91% câu đúng
 
 Dòng 1 của mỗi file nộp là đáp án người thao tác chốt (máy sinh 100 dòng, người
-sửa phần đầu — đúng workflow ở CLAUDE.md mục 2). Điểm tổng vì vậy cho biết
+sửa phần đầu — đúng workflow ở docs/handbook.md mục 2). Điểm tổng vì vậy cho biết
 XÁC SUẤT dòng 1 đúng, dù không cho biết CÂU NÀO đúng.
 
 Đó là lý do file này gán `confidence` theo tầng thay vì đánh dấu tất cả là
@@ -22,8 +22,8 @@ CONFIRMED. Tầng thấp phải được người kiểm lại bằng mắt trư
 Chạy
 ----
     .venv\\Scripts\\python.exe dev_set\\tools\\build_official_gt.py \\
-        --r1-zip "C:\\Users\\lehon\\Downloads\\Thanh Nghệ_round1 (1).zip" \\
-        --r2-zip "C:\\Users\\lehon\\Downloads\\submission_THANH_ NGHỆ.zip" \\
+        --r1-zip "path/to/round1_results.zip" \\
+        --r2-zip "path/to/round2_results.zip" \\
         --out dev_set/ground_truth/official_r1r2.jsonl
 """
 

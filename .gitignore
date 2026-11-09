@@ -94,3 +94,7 @@ dev_set/results/run_*/
 
 # Bộ đề thi — giữ ở máy để diễn tập, không đẩy lên repo.
 SOTUYEN*-bo-de-thi/
+
+# Benchmark and demo downloads
+benchmarks/.cache/
+demo/.cache/

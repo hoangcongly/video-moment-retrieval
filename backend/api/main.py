@@ -44,7 +44,7 @@ from data.config.submit_format import Answer
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 # Thư mục ảnh keyframe BTC cấp (chưa có → mount tự tắt, URL trả 404 nhưng
-# API vẫn chạy). Đổi chỗ chỉ cần set env, không sửa code (CLAUDE.md mục 7).
+# API vẫn chạy). Đổi chỗ chỉ cần set env, không sửa code (docs/handbook.md mục 7).
 KEYFRAMES_DIR = RAW_KEYFRAMES_DIR
 
 @asynccontextmanager
@@ -136,7 +136,7 @@ class SearchHit(BaseModel):
     shot_id: str | None         # cùng shot = cùng cảnh, để UI/TRAKE gom
     score: float                # tổng RRF, KHÔNG so sánh được giữa hai truy vấn khác nhau
     # Thứ hạng của kết quả này ở TỪNG nhánh — bắt buộc phải lộ ra ngoài
-    # (CLAUDE.md bất biến 7): câu trượt mà không có số này thì phân tích lỗi
+    # (docs/handbook.md bất biến 7): câu trượt mà không có số này thì phân tích lỗi
     # thành đoán mò. Nhánh không xếp hạng kết quả này thì vắng mặt trong dict.
     ranks: dict[str, int]
     thumbnail_url: str

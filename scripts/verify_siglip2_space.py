@@ -137,7 +137,7 @@ def _duong_dan_ca_hai_nguon(video_id: str, frame_idx: int) -> list[tuple[str, Pa
     if r.path is not None:
         ra.append((r.source or "?", r.path))
     # Ép nhánh derived bằng cách trỏ raw_root vào chỗ không tồn tại — dùng đúng
-    # API công khai của resolver, không tự ghép đường dẫn (bất biến AGENTS.md).
+    # API công khai của resolver, không tự ghép đường dẫn (bất biến docs/handbook.md).
     r2 = resolve_frame_path(video_id, frame_idx=frame_idx, raw_root=_KHONG_TON_TAI)
     if r2.path is not None and all(r2.path != p for _, p in ra):
         ra.append((r2.source or "derived", r2.path))

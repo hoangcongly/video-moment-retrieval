@@ -492,7 +492,7 @@ def collect_tasks(cfg: dict, shard: int, num_shards: int,
     video_info là nguồn sự thật cho fps phân số và n_frames. Video không có
     trong đó bị BỎ QUA và báo ra — KHÔNG suy fps bằng cv2.CAP_PROP_FPS như
     bản cũ, vì cách đó cho float làm tròn (25.0 thay vì 25/1, hoặc 29.97
-    thay vì 30000/1001) và vi phạm quy ước fps phân số trong AGENTS.md.
+    thay vì 30000/1001) và vi phạm quy ước fps phân số trong docs/handbook.md.
     """
     df_vi = pd.read_parquet(DERIVED_DIR / "video_info.parquet")
     info = {r["video_id"]: r for r in df_vi.to_dict("records")}   # O(1) lookup

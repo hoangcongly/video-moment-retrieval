@@ -59,7 +59,7 @@ portfolio từ cùng evidence, nhưng chỉ chọn một ZIP để nộp và lư
 ## Cổng release
 
 1. Kiểm tra data manifest, schema/model/map và service bằng release preflight.
-2. Chạy test, tune regression và holdout promotion theo `AGENTS.md`.
+2. Chạy test, tune regression và holdout promotion theo `docs/handbook.md`.
 3. Chạy batch từ checkpoint sạch; không resume khi runtime fingerprint khác model.
 4. Chạy validator, kiểm ZIP và checksum; chỉ nộp một gói đã chọn.
 5. Lưu receipt, config snapshot, log, score/evidence và đóng băng theo thời gian

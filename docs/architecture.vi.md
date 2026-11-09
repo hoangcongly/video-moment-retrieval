@@ -1,8 +1,8 @@
 # Kiến trúc HCMAIC 2026
 
-Tài liệu này là bản đồ ngắn của code đang chạy. `AGENTS.md` quy định bất biến
+Tài liệu này là bản đồ ngắn của code đang chạy. `docs/handbook.md` quy định bất biến
 phải tuân thủ; `docs/B_DATA_PIPELINE_SPEC.md` mô tả chi tiết dữ liệu và pipeline.
-Khi hai tài liệu mâu thuẫn, ưu tiên `AGENTS.md`, rồi kiểm tra code và cấu hình.
+Khi hai tài liệu mâu thuẫn, ưu tiên `docs/handbook.md`, rồi kiểm tra code và cấu hình.
 
 ## Mục tiêu và phạm vi
 
@@ -84,9 +84,9 @@ vì tự truy vấn index.
 
 ## Vận hành và thay đổi
 
-- Xem [testing](docs/testing.md) trước khi sửa code; thay đổi hành vi cần test.
-- Xem [deployment](docs/deployment.md) trước batch/release.
-- Lệnh chi tiết và cổng release nằm trong [runbook đợt 1](docs/RUNBOOK_ROUND1.md).
-- Thiết kế mới ghi vào [docs/design](docs/design/README.md); kế hoạch thực thi
+- Xem [testing](testing.md) trước khi sửa code; thay đổi hành vi cần test.
+- Xem [deployment](deployment.md) trước batch/release.
+- Lệnh chi tiết và cổng release nằm trong [runbook đợt 1](RUNBOOK_ROUND1.md).
+- Thiết kế mới ghi vào [docs/design](design/README.md); kế hoạch thực thi
   ghi vào [docs/plans](docs/plans/README.md). Không thay thế lịch sử/bằng chứng
   trong `BUILD_TASKS.md` hoặc `reports/`.

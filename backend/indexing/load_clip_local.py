@@ -15,7 +15,7 @@
 # (`load_clip.py` vẫn là nguồn của bộ đó). `client.upsert()` khoá theo
 # `keyframe_id` (primary key) nên chạy lại/dừng giữa chừng không tạo trùng.
 #
-# Đã kiểm chứng KHÔNG gian vector khớp BTC (bất biến 2, CLAUDE.md mục 12):
+# Đã kiểm chứng KHÔNG gian vector khớp BTC (bất biến 2, docs/handbook.md mục 12):
 # encode cục bộ đúng ảnh BTC gốc (`data/raw/btc/keyframes/keyframes_L21/
 # L21_V001/001.jpg`...) bằng CLIP_MODEL_NAME/CLIP_PRETRAINED hiện tại → so
 # cosine với vector BTC cấp cho CHÍNH ảnh đó: 1.0001–1.0004 (sai số làm tròn

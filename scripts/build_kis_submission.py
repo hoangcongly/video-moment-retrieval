@@ -285,7 +285,7 @@ def main() -> int:
         rows = build_one(qid, plans[qid], qvi[qid], es, kf2frame, fps, nframes,
                          base=base, shot_of=shot_of, head_mode=args.head)
         # Đủ 100 dòng là bắt buộc: không có hình phạt cho câu sai, bỏ trống ô
-        # 51-100 là vứt điểm miễn phí (CLAUDE.md mục 6 luật 1).
+        # 51-100 là vứt điểm miễn phí (docs/handbook.md mục 6 luật 1).
         assert len(rows) == TOTAL, f"{qid}: {len(rows)} dòng, phải đúng {TOTAL}"
         with (args.out / f"{qid}.csv").open("w", newline="", encoding="utf-8") as fh:
             csv.writer(fh).writerows([[v, f] for v, f in rows])

@@ -1,7 +1,7 @@
 """Quy trình thi — bốn bước, mỗi bước một lệnh.
 
 Thiết kế cho cách làm việc thật lúc thi: Claude viết anchor và soi ảnh, người
-vận hành bấm lệnh. Sơ tuyển nộp lô và KHÔNG trừ thời gian (AGENTS.md), nên
+vận hành bấm lệnh. Sơ tuyển nộp lô và KHÔNG trừ thời gian (docs/handbook.md), nên
 vòng "máy lọc -> Claude nhìn -> chốt" hoàn toàn nằm trong luật và đáng làm:
 đo được đầu bảng tự động chỉ đúng 7/17 lần, còn Claude soi ảnh đúng 17/20.
 

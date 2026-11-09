@@ -1,7 +1,7 @@
 # backend/indexing/load_objects.py — Task 1.3: nạp Objects vào Elasticsearch
 #
 # Data BTC: FasterRCNN + InceptionResNetV2, nhãn OpenImages V4 (tiếng Anh),
-# tối đa 100 object / 600 loại mỗi keyframe (CLAUDE.md mục 3).
+# tối đa 100 object / 600 loại mỗi keyframe (docs/handbook.md mục 3).
 #
 # Vì sao lưu SONG SONG 2 dạng cho cùng một thông tin?
 # 1. `labels` (mảng keyword phẳng): truy vấn "keyframe nào có airplane?" chỉ là

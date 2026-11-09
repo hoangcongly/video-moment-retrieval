@@ -31,7 +31,7 @@ def _import_milvus_client_without_env_side_effect():
 
 MilvusClient, DataType = _import_milvus_client_without_env_side_effect()
 
-# Không hardcode địa chỉ (CLAUDE.md mục 7) — đổi máy/port chỉ cần set env
+# Không hardcode địa chỉ (docs/handbook.md mục 7) — đổi máy/port chỉ cần set env
 MILVUS_URL = os.environ.get("MILVUS_URL", "http://localhost:19530")
 
 # Tên collection keyframe — khóa join keyframe_id nối Milvus ↔ ES (Bất biến 2)

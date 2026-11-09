@@ -1,6 +1,6 @@
 # data/config/clip_model.py — model CLIP dùng cho CẢ hai phía (ảnh BTC + query text)
 #
-# ✅ ĐÃ CHỐT (CLAUDE.md mục 11): BTC phát features bằng `clip-ViT-B-32`, 512 chiều.
+# ✅ ĐÃ CHỐT (docs/handbook.md mục 11): BTC phát features bằng `clip-ViT-B-32`, 512 chiều.
 #
 # Vì sao có 2 tên model?
 #   CLIP_BTC_MODEL_NAME  — tên BTC công bố (theo cách gọi của sentence-transformers)
@@ -10,7 +10,7 @@
 # ⚠️ Hậu tố -quickgelu KHÔNG được bỏ: trọng số OpenAI train bằng activation QuickGELU;
 # open_clip >= 3.x hiểu tên "ViT-B-32" trần là GELU thường → nạp trọng số openai vào
 # sẽ LỆCH không gian vector (chỉ có warning "QuickGELU mismatch", không crash).
-# Đây đúng loại lỗi im lặng CLAUDE.md bất biến 2 nói tới.
+# Đây đúng loại lỗi im lặng docs/handbook.md bất biến 2 nói tới.
 #
 # Sự tương đương này là GIẢ ĐỊNH cho tới khi chạy `scripts/verify_clip_space.py`
 # (A1.0b) trên data thật: encode lại ảnh BTC → cosine với vector BTC phải ≈ 1.0.

@@ -12,7 +12,7 @@ dịch qua `llm()`. Điều đó biến bản dịch thành một BIẾN TRÔI t
      lệch đo được lúc đó lẫn cả "encoder khác nhau" và "câu dịch khác nhau".
 
 Đóng băng một lần rồi truyền cho MỌI nhánh bake-off qua `--query-en` thì encoder
-là biến DUY NHẤT còn lại — đúng luật "một biến mỗi lần" của `AGENTS.md`.
+là biến DUY NHẤT còn lại — đúng luật "một biến mỗi lần" của `docs/handbook.md`.
 
 ===== Vì sao dùng lại đúng `translate_to_english()` =====
 Bản đóng băng phải bằng ĐÚNG thứ production sinh ra, nếu không phép đo mô tả một

@@ -7,7 +7,7 @@
 #
 # Nếu lệch, KHÔNG có gì báo lỗi: Milvus vẫn trả top-10, cosine vẫn ra 0.2–0.3
 # (đúng khoảng "bình thường" của CLIP), kết quả vẫn trông hợp lý — nhưng sai
-# toàn bộ. Đây đúng loại lỗi im lặng CLAUDE.md bất biến #4 nói tới. Cách duy
+# toàn bộ. Đây đúng loại lỗi im lặng docs/handbook.md bất biến #4 nói tới. Cách duy
 # nhất phát hiện: tự encode lại chính tấm ảnh BTC đã encode, rồi so cosine.
 #
 # ===== Cách kiểm =====
@@ -128,7 +128,7 @@ def _anh_keyframe(kf_dir: Path, video_id: str, ordinal: int) -> Path | None:
 # ------------------------------------------------------------------- so khớp
 
 def _chuan_hoa(v: np.ndarray) -> np.ndarray:
-    """L2-normalize. CLAUDE.md bất biến #4: chuẩn hoá CẢ HAI PHÍA."""
+    """L2-normalize. docs/handbook.md bất biến #4: chuẩn hoá CẢ HAI PHÍA."""
     n = np.linalg.norm(v)
     return v if n == 0 else v / n
 
@@ -139,7 +139,7 @@ def _nap_model(ten: str, pretrained: str):
         import torch
     except ImportError:
         print(
-            "THIẾU THƯ VIỆN. Cài (torch bản CPU theo CLAUDE.md):\n"
+            "THIẾU THƯ VIỆN. Cài (torch bản CPU theo docs/handbook.md):\n"
             "  pip install torch --index-url https://download.pytorch.org/whl/cpu\n"
             "  pip install open_clip_torch pillow",
             file=sys.stderr,

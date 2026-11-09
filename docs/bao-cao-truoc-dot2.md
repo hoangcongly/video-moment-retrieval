@@ -40,7 +40,7 @@ khi câu tiếng Anh không có hoặc rỗng, nhánh vector vẫn chạy, vẫn
 quả, vẫn có điểm cosine trông "bình thường" (0,2–0,3 — đúng dải quen thuộc).
 Không có gì để crash.
 
-Đây đúng là lớp lỗi mà `CLAUDE.md` mục 12 đã cảnh báo:
+Đây đúng là lớp lỗi mà `docs/handbook.md` mục 12 đã cảnh báo:
 
 > *vi phạm → lỗi IM LẶNG, không crash*
 
@@ -659,7 +659,7 @@ thống đạt ngưỡng đó. Kết quả là mọi lần chèn đều đẩy n
 Trong 20 câu KIS của đợt 1, soi ảnh xác nhận được **17 câu**. Không phải nhờ thuật
 toán mới — chỉ là nhìn.
 
-Và điều này **hợp lệ**: sơ tuyển nộp lô, **không trừ thời gian** (`AGENTS.md`). Vòng
+Và điều này **hợp lệ**: sơ tuyển nộp lô, **không trừ thời gian** (`docs/handbook.md`). Vòng
 "máy lọc → người/Claude nhìn → chốt" nằm hoàn toàn trong luật. Không có lý do gì để
 không dùng con mắt khi luật cho phép dùng.
 
@@ -936,7 +936,7 @@ Không làm thì 4 câu này = 0 điểm chắc chắn.
 Đây là **giới hạn thật của hệ thống**, không phải lỗi cấu hình. Điểm chung của cả
 ba: cảnh phổ thông, không có tín hiệu hiếm để bấu víu.
 
-### 9.4 Nợ kỹ thuật còn lại (từ `CLAUDE.md` mục 10)
+### 9.4 Nợ kỹ thuật còn lại (từ `docs/handbook.md` mục 10)
 
 | Việc | Trạng thái |
 |---|---|
@@ -958,7 +958,7 @@ ba: cảnh phổ thông, không có tín hiệu hiếm để bấu víu.
 3. `docker compose up -d` và `python scripts/selfcheck.py` **trước 19:00**, không
    phải lúc 19:29.
 
-### Sau buổi thi (trong 24 giờ, theo `CLAUDE.md`)
+### Sau buổi thi (trong 24 giờ, theo `docs/handbook.md`)
 4. Post-mortem: câu nào trượt, trượt vì **truy xuất** hay vì **hết giờ**, người thao
    tác kẹt ở đâu. Chốt đúng 3 việc cho tuần sau.
 5. Ghi lại đề đợt 2 vào dev set — đây là dữ liệu thật quý nhất mà nhóm có.

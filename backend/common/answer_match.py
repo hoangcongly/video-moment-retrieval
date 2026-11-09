@@ -78,7 +78,7 @@ def normalize_text(s: str) -> str:
         "2-1"   -> "21"          "1-2"   -> "12"
         "21/08" -> "2108"        "10-0"  -> "100"
 
-    Hỏng theo CẢ HAI CHIỀU, và `CLAUDE.md` §5.2 liệt kê "số/tỉ số → OCR" là một
+    Hỏng theo CẢ HAI CHIỀU, và `docs/handbook.md` §5.2 liệt kê "số/tỉ số → OCR" là một
     dạng Q&A chính:
       · bỏ sót  — đáp án "2-1" không khớp biến thể "2 - 1"
       · nhận nhầm — `answer_matches("2-1", "21")` trả (True, tầng 1): tỉ số 2-1
@@ -227,7 +227,7 @@ def _contains_match(a: str, b: str) -> bool:
         "người"     ⊂ "5 người"           -> True   ← thiếu con số, phải TRƯỢT
 
     Đúng cái mà phép kiểm từng-từ của `_fuzzy_match` sinh ra để chặn, và Q&A thì
-    `CLAUDE.md` §5.2 nói rõ "tên/chức danh → OCR" là một dạng câu chính.
+    `docs/handbook.md` §5.2 nói rõ "tên/chức danh → OCR" là một dạng câu chính.
 
     Luật hiện tại: tập con **VÀ** mọi từ thừa đều nằm trong `_FILLER_WORDS`.
 
@@ -271,7 +271,7 @@ def _fuzzy_match(a: str, b: str, threshold: float) -> bool:
 
         "10-0" -> "10 0"   vs   "100"   ->   ratio 0.857 >= 0.85   ->  KHỚP NHẦM
 
-    Tỉ số 10-0 bị chấm đúng cho đáp án "100". Đúng loại lỗi mà `CLAUDE.md` §5.2
+    Tỉ số 10-0 bị chấm đúng cho đáp án "100". Đúng loại lỗi mà `docs/handbook.md` §5.2
     nhắc riêng ("số/tỉ số → OCR", "đếm → detector"): các câu này đáp án phải khớp
     CHÍNH XÁC, và chúng đều rơi vào đây.
 

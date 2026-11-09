@@ -129,7 +129,7 @@ chứa đáp án `L21_V023#s0250` [25996, 26059] **có** trong `shots.parquet` n
 không có ảnh nào để encode. Tìm kiếm vector không thể đề cử nó — không phải xếp
 hạng thấp mà là **không tồn tại để mà xếp**.
 
-**Sửa** theo `CLAUDE.md` §7 (*frame nộp không cần là keyframe đã index*): tự phát
+**Sửa** theo `docs/handbook.md` §7 (*frame nộp không cần là keyframe đã index*): tự phát
 shot cho vùng trống, allocator cấp frame thật bên trong.
 
 - Chỉ shot **không có keyframe nào**, xếp theo khoảng cách tới shot đã đề cử.

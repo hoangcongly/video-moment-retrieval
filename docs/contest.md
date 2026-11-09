@@ -1,7 +1,7 @@
 # Thể thức AI Challenge HCMC 2026 — tài liệu tham chiếu
 
 > Đọc file này khi làm task đụng tới: submit, kis/qa/trake, chiến lược retrieval,
-> chấm điểm. CLAUDE.md chỉ giữ phần rút gọn.
+> chấm điểm. docs/handbook.md chỉ giữ phần rút gọn.
 
 ## Hai vòng — luật chơi KHÁC NHAU
 

@@ -11,7 +11,7 @@ Anh → rơi về dùng nguyên tiếng Việt → CLIP (huấn luyện bằng t
 → nhánh vector trả về cùng một cụm video ôn thi THPT cho **mọi** câu hỏi.
 
 Không có crash. Không có log lỗi. Mỗi câu vẫn đủ 100 dòng. Đúng loại "lỗi im
-lặng" CLAUDE.md mục 12 cảnh báo.
+lặng" docs/handbook.md mục 12 cảnh báo.
 
 | Trạng thái | Final Score | Ăn điểm | Trong top-50 |
 |---|---|---|---|
@@ -116,7 +116,7 @@ p1-2 và p1-21.
   `_load_frozen_inputs()` ném `ValueError` ngay câu đầu. Test tích hợp không bắt
   được vì nó *tự sinh GT giả trong thư mục tạm*, chưa từng đọc file thật. Đã vá
   và khoá bằng test đọc thẳng file thật.
-- **VLM reranker nằm trong đường chạy online** — vi phạm CLAUDE.md. Đã tách
+- **VLM reranker nằm trong đường chạy online** — vi phạm docs/handbook.md. Đã tách
   `search()` thành `_search_core` + `_finalize` + `search()`; hàm công khai
   **không còn tham số `rerank`**, nên production không thể chạm tới VLM. Chặn
   bằng cấu trúc code chứ không bằng quy ước.
@@ -217,7 +217,7 @@ VECTOR_BACKEND=clip     # mặc định, giữ nguyên hành vi cũ
 2. **GT holdout mới 6/13 verified.** Bảy câu bị đánh dấu sai hẳn nên cổng
    promotion đang `BLOCKED` — đúng thiết kế fail-closed, không phải bug. GT
    round1 (17 câu) đã điều tra xong nhưng vẫn mang trạng thái `unknown`: theo
-   AGENTS.md chỉ **người** mới được nâng lên `verified`.
+   docs/handbook.md chỉ **người** mới được nâng lên `verified`.
 3. **Ba câu KIS còn treo:** p1-20 (áo mưa in hình gấu), p1-23 (đã chốt được
    series Địa lý, chưa đúng slide sơ đồ 3 tầng), p1-25 (2 học sinh MC).
 4. **`query-p1-8-kis` và `query-p1-14-kis` có đề giống hệt nhau từng chữ.**
@@ -235,9 +235,6 @@ VECTOR_BACKEND=clip     # mặc định, giữ nguyên hành vi cũ
 | `python scripts/make_kis_answer_sheet.py --embed` | Trang đối chiếu đề bài ↔ ảnh đáp án |
 | `python scripts/encode_siglip2.py` | Encode SigLIP2, checkpoint/resume được |
 | `python -m backend.indexing.load_siglip2` | Nạp vector SigLIP2 vào collection riêng |
-
-Ngoài ra `.claude/settings.json` có hook tự chạy pytest sau mỗi lần sửa `.py` —
-test đỏ thì chặn lại. Bấm `/hooks` một lần để kích hoạt.
 
 ---
 

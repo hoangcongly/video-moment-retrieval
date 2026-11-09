@@ -1,6 +1,6 @@
 """Encode câu truy vấn bằng ĐÚNG model SigLIP2 đã dùng để index.
 
-Bất biến sống còn (CLAUDE.md mục 12.2): index và query phải cùng một không gian
+Bất biến sống còn (docs/handbook.md mục 12.2): index và query phải cùng một không gian
 vector. Nếu lệch model, Milvus vẫn trả top-k với cosine 0.2–0.3 — đúng khoảng
 "bình thường" của CLIP — nên kết quả sai mà không có gì báo lỗi. Vì vậy file này
 đọc tên model từ cùng một config mà loader dùng, và assert số chiều.

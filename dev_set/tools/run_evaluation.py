@@ -563,7 +563,7 @@ def run_evaluation(argv: list[str] | None = None):
 
     # 4. Search loop — flush TỪNG câu ngay lập tức (JSONL append), không giữ
     # kết quả trong RAM tới cuối vòng lặp: crash giữa chừng không mất câu đã
-    # xong (bất biến #7 CLAUDE.md, áp cho MỌI job chạy lâu, không riêng OCR/ASR).
+    # xong (bất biến #7 docs/handbook.md, áp cho MỌI job chạy lâu, không riêng OCR/ASR).
     err_count = 0
 
     print("Bắt đầu truy xuất...")

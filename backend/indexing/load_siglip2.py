@@ -3,7 +3,7 @@
 Vì sao collection riêng chứ không ghi đè `keyframes`: đổi encoder là đổi cả
 không gian vector. Nếu ghi đè mà kết quả tệ hơn thì không còn đường lùi, và
 lỗi kiểu này không crash — nó chỉ trả kết quả sai với điểm cosine trông rất
-bình thường (CLAUDE.md mục 12). Có hai collection thì A/B được và quay đầu
+bình thường (docs/handbook.md mục 12). Có hai collection thì A/B được và quay đầu
 bằng một dòng config.
 
 Đầu vào là các file `.npy` do `scripts/encode_siglip2.py` sinh ra; script này
@@ -50,7 +50,7 @@ def assert_siglip2_index_meta(strict: bool = True) -> dict | None:
 
     ⚠️ Vì sao BẮT BUỘC có hàm này (R3.K2b): `search._branch_vector()` gọi
     `assert_index_meta(strict=False)` CHỈ cho nhánh CLIP; nhánh SigLIP2 trước
-    đây không có assert nào. Đó là lỗ hổng đúng loại lỗi im lặng mà `AGENTS.md`
+    đây không có assert nào. Đó là lỗ hổng đúng loại lỗi im lặng mà `docs/handbook.md`
     bất biến 8 sinh ra để chặn: đổi `SIGLIP2_MODEL_NAME` trong config mà quên
     encode lại thì Milvus VẪN trả top-k với cosine trông bình thường, và không
     có gì báo rằng index thuộc một không gian vector khác.
@@ -108,7 +108,7 @@ def _git_commit() -> str:
 
 def _timestamp_map() -> dict[str, tuple[int, int]]:
     """video_id → (fps_num, fps_den). fps giữ dạng PHÂN SỐ: 29.97 = 30000/1001,
-    làm tròn thành 30 thì sau 10 phút lệch ~18 frame (CLAUDE.md mục 4)."""
+    làm tròn thành 30 thì sau 10 phút lệch ~18 frame (docs/handbook.md mục 4)."""
     if not VIDEO_INFO.exists():
         return {}
     df = pd.read_parquet(VIDEO_INFO)
@@ -209,7 +209,7 @@ def main() -> int:
         "collection": SIGLIP2_COLLECTION, "normalized": "l2",
         "n_videos": len(files) - skipped, "n_vectors": int(stats["row_count"]),
         "emb_dir": str(emb_dir),
-        # Provenance (AGENTS.md bất biến 8): không có hai trường này thì lúc
+        # Provenance (docs/handbook.md bất biến 8): không có hai trường này thì lúc
         # assert phát hiện lệch, thông báo lỗi không nói được index dựng khi nào
         # và từ commit nào — mà đó đúng là hai thứ cần để truy nguyên.
         "built_at": _now_iso(),

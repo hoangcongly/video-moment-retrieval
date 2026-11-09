@@ -221,7 +221,7 @@ def test_submission_path_all_three_task_types():
 # ------------------------------------------------------- F. độ trễ: ngân sách
 
 def test_latency_budget_is_30s():
-    """CLAUDE.md mục 2 luật 2: ≤ 30s từ lúc gõ query tới lúc có kết quả."""
+    """docs/handbook.md mục 2 luật 2: ≤ 30s từ lúc gõ query tới lúc có kết quả."""
     assert pf.LATENCY_BUDGET_S == 30.0
 
 

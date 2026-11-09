@@ -41,7 +41,7 @@ trailing whitespace; đây là nội dung snapshot lịch sử, không phải so
   `\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider --basetemp <isolated>`
   trả **815 passed, 1 skipped, 2 warnings in 43.24s**. Temp đã được xóa sau run.
   Lần chạy đầu không truyền `--basetemp` bị vô hiệu vì sandbox từ chối
-  `C:\Users\lehon\AppData\Local\Temp\pytest-of-lehon`; không coi 186 setup error
+  thư mục temp của pytest trên máy dev; không coi 186 setup error
   đó là source regression.
 - So SHA-256 của 13 file config và 8 critical source hiện tại với snapshot
   `run_20260828_round2_single_anchor_final_01`: **0 mismatch**.

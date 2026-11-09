@@ -2,13 +2,13 @@
 #
 # Vì sao tách riêng? Mọi loader (metadata, objects, sau này ocr/asr) đều cần
 # kết nối y hệt nhau. Gom về 1 chỗ → đổi địa chỉ/timeout chỉ sửa 1 file,
-# đúng tinh thần adapter như llm() (CLAUDE.md mục 2).
+# đúng tinh thần adapter như llm() (docs/handbook.md mục 2).
 
 import os
 
 from elasticsearch import Elasticsearch
 
-# Không hardcode địa chỉ (CLAUDE.md mục 7) — đổi máy/port chỉ cần set env ES_URL
+# Không hardcode địa chỉ (docs/handbook.md mục 7) — đổi máy/port chỉ cần set env ES_URL
 # Fix cho Mac: Dùng 127.0.0.1 thay vì localhost để tránh lỗi IPv6 ::1 của urllib3
 ES_URL = os.environ.get("ES_URL", "http://127.0.0.1:9200")
 

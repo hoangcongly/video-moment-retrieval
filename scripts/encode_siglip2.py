@@ -4,7 +4,7 @@ Vì sao có script này: A/B trên hồ 44 video cho SigLIP2 L/16 hơn CLIP B/32
 +0.118 Final và cứu được đúng các câu CLIP bó tay (p1-8/p1-14: hạng 13 -> 4).
 Muốn dùng thật thì phải encode lại toàn kho.
 
-Ba điều script này lo, vì AGENTS.md bắt buộc:
+Ba điều script này lo, vì docs/handbook.md bắt buộc:
   - checkpoint/resume theo VIDEO (bất biến #8): tắt giữa chừng chạy lại không
     mất công, không encode trùng.
   - L2-normalize + kiểm norm ≈ 1 (bất biến #5) ngay khi ghi, không để lỗi

@@ -4,7 +4,7 @@
 # ===== Vì sao phép kiểm này quan trọng hơn mọi phép kiểm khác =====
 # BTC chấm KIS/Q&A bằng `frame_id ∈ [s, e]` và TRAKE bằng từng mốc khoảnh khắc.
 # Con số `frame_id` mình nộp phải nằm CÙNG HỆ ĐÁNH SỐ với đáp án của BTC. Lệch
-# hệ đánh số = 0 điểm dù tìm đúng video, đúng cảnh, đúng mọi thứ (CLAUDE.md bất
+# hệ đánh số = 0 điểm dù tìm đúng video, đúng cảnh, đúng mọi thứ (docs/handbook.md bất
 # biến 5). Và lệch kiểu này KHÔNG có triệu chứng nào: search vẫn trả kết quả
 # đẹp, validator vẫn cho qua, file nộp vẫn hợp lệ.
 #

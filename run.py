@@ -11,7 +11,7 @@
 # Milvus/ES — hàng chục phút và tiền thật. Mất điện / Milvus chập chờn / Ctrl-C
 # nhầm ở câu thứ 47 mà phải chạy lại từ câu 1 là mất cả buổi tối, đúng vào đêm
 # trước hạn nộp. Nên MỖI CÂU XONG được ghi ngay xuống đĩa (JSONL, append +
-# flush + fsync) — cùng luật với job OCR/ASR (CLAUDE.md bất biến 7), vì cùng
+# flush + fsync) — cùng luật với job OCR/ASR (docs/handbook.md bất biến 7), vì cùng
 # một lý do: job dài thì phải resume được.
 #
 # ⚠️ Checkpoint có một cửa tử riêng: chạy lại với FILE TRUY VẤN ĐÃ SỬA mà vẫn

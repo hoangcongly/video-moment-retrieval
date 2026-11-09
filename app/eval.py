@@ -317,7 +317,7 @@ def format_report(report: Report, n_worst: int = 10) -> str:
     #
     # Đường tới được: batch runner hỏng giữa chừng, slot allocator raise rồi ai đó
     # bắt exception, hoặc chạy thử với `--limit`. Cả ba đều để lại file runs trông
-    # bình thường. CLAUDE.md §6 luật 1: ô 51–100 bỏ trống là vứt điểm miễn phí.
+    # bình thường. docs/handbook.md §6 luật 1: ô 51–100 bỏ trống là vứt điểm miễn phí.
     thieu = [s for s in report.scores if s.n_rows < MAX_ANSWERS]
     if thieu:
         out.append(

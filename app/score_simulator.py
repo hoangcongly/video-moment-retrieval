@@ -393,7 +393,7 @@ def expected_final(answers: list[Answer], video_id: str, bounds: tuple[int, int]
     nếu không thì lần tune sau không so được với lần trước.
 
     Cửa sổ [s, e] của BTC nằm trong shot ở đâu thì mình không biết — đó chính là ẩn số
-    `CLAUDE.md` mục 11 nói "chênh lệch giữa hai giả định này lớn hơn mọi cải tiến model".
+    `docs/handbook.md` mục 11 nói "chênh lệch giữa hai giả định này lớn hơn mọi cải tiến model".
     Nên coi mọi vị trí là như nhau và lấy trung bình.
     """
     a, b = bounds

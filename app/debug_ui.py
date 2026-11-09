@@ -282,7 +282,7 @@ def run_search(cfg: dict, only_branch: str | None = None) -> list[dict]:
 
     Bản trước luôn gọi `search(cfg["query"])` cho cả ba dạng bài, tức ném NGUYÊN
     câu multi-event của TRAKE vào search như một câu KIS đơn. Hậu quả:
-      · vi phạm giới hạn 77 token của CLIP (CLAUDE.md bất biến 4)
+      · vi phạm giới hạn 77 token của CLIP (docs/handbook.md bất biến 4)
       · không hề gọi `parse_events()` / `trake_search()` — thứ đang chạy lúc thi
       · UI hiện kết quả của MỘT pipeline khác hẳn đường thi, nên nhãn chấm ở đây
         đo nhầm hệ thống, và `eval.py`/D3.5 ăn theo bộ nhãn đó

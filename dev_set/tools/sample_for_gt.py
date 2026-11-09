@@ -1,7 +1,7 @@
 # dev_set/tools/sample_for_gt.py — E4.1: lấy mẫu video "mù" để người gán nhãn viết query
 #
 # VÌ SAO "MÙ": người viết query trong dự án này CŨNG LÀ người viết code retrieval
-# (CLAUDE.md), nên rủi ro thiên lệch lớn nhất không phải là "lỡ đọc OCR/ASR" mà là
+# (docs/handbook.md), nên rủi ro thiên lệch lớn nhất không phải là "lỡ đọc OCR/ASR" mà là
 # TRÍ NHỚ — họ đã nhìn kết quả search hàng tuần, tự nhiên nhớ video nào "ăn điểm".
 # Chặn truy cập DB không chặn được trí nhớ đó — chỉ có cách CƠ HỌC (tên file không
 # lộ video/thời điểm, mapping thật nằm tách biệt) mới chặn được. Script này KHÔNG

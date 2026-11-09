@@ -129,11 +129,11 @@ Lấy bản `dot3` làm nền ở cả 6 file (siêu tập: `qa.py` +312 dòng s
 **Hai lỗi trong code Thạch đã sửa khi gộp:** test gắn cứng
 `.venv/Scripts/python.exe` (layout Windows) → chết khi thu thập trên macOS; và
 fixture tự ghép đường dẫn keyframe, thiếu một cấp `keyframes_L30/` mà kho BTC
-thật có → đổi sang `resolve_frame_path()` đúng như AGENTS.md quy định.
+thật có → đổi sang `resolve_frame_path()` đúng như docs/handbook.md quy định.
 
 **Một hợp đồng đổi có chủ ý:** Thạch đòi ném `QANoValidHypothesisError` khi hết
 đáp án; `dot3` cố ý bỏ đường đó vì nó để CẢ CÂU trống trong gói ZIP. Giữ `dot3`
-— CLAUDE.md §6 luật 1: luôn nộp đủ 100 slot, bỏ trống là 0 chắc chắn.
+— docs/handbook.md §6 luật 1: luôn nộp đủ 100 slot, bỏ trống là 0 chắc chắn.
 
 Kiểm trực tiếp: **mọi file trên đường chạy KIS giống HỆT bản trước gộp.** Merge
 chỉ đụng Q&A, test và tài liệu. Xác nhận thêm bằng phép đo — p1 tái hiện chính

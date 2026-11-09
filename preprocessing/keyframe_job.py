@@ -3,7 +3,7 @@ B1.2 — Keyframe Extraction Pipeline
 
 Trích keyframe ở mật độ 1fps (KHÔNG PHẢI 2) cho mỗi shot đã có trong
 shots.parquet (B1.1) — CHỈ để tìm đúng shot khi search, KHÔNG phải nguồn
-frame_idx nộp bài (slot allocator phát frame_idx bất kỳ, xem CLAUDE.md §7).
+frame_idx nộp bài (slot allocator phát frame_idx bất kỳ, xem docs/handbook.md §7).
 
 Đầu vào:
   - data/derived/video_info.parquet  (NGUỒN SỰ THẬT: fps phân số, n_frames)
@@ -17,7 +17,7 @@ frame_idx nộp bài (slot allocator phát frame_idx bất kỳ, xem CLAUDE.md �
 
 Trích CHÍNH XÁC frame theo SỐ THỨ TỰ khi decode (`select='eq(n,idx)'`), KHÔNG
 dùng `-ss` time-seek — seek theo thời gian phụ thuộc GOP/VFR, có thể lệch vài
-frame (CLAUDE.md bất biến: lệch >1 frame là lỗi 0 điểm không báo lỗi). Toàn bộ
+frame (docs/handbook.md bất biến: lệch >1 frame là lỗi 0 điểm không báo lỗi). Toàn bộ
 frame_idx cần cho MỘT video được gom vào MỘT lệnh ffmpeg (một lần decode tuần
 tự) thay vì gọi ffmpeg riêng từng frame — nhanh hơn nhiều, độ chính xác không đổi.
 

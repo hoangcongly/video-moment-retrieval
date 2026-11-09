@@ -173,7 +173,7 @@ def test_answer_rong_khong_khop_moi_thu():
 # ------------------------------------ tầng 1: dấu câu KHÔNG được dính hai bên
 
 def test_normalize_khong_dinh_hai_ben_dau_cau():
-    """`CLAUDE.md` §5.2: "số/tỉ số → OCR" là một dạng Q&A chính."""
+    """`docs/handbook.md` §5.2: "số/tỉ số → OCR" là một dạng Q&A chính."""
     assert normalize_text("2-1") == "2 1"
     assert normalize_text("21/08") == "21 08"
     assert normalize_text("10-0") == "10 0"

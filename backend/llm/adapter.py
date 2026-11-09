@@ -1,6 +1,6 @@
 # backend/llm/adapter.py — C0.1: ADAPTER llm(), điểm gọi LLM DUY NHẤT
 #
-# Nguyên tắc sống còn (CLAUDE.md bất biến 1): MỌI lần gọi LLM/VLM trong repo đi
+# Nguyên tắc sống còn (docs/handbook.md bất biến 1): MỌI lần gọi LLM/VLM trong repo đi
 # qua llm() ở đây. Không import SDK nhà cung cấp ở bất kỳ file nào khác — đổi
 # backend chỉ sửa một dòng config, không phải lùng sửa từng chỗ gọi rải rác.
 #
@@ -19,7 +19,7 @@
 # ===== Vì sao thêm backend "gemini" =====
 # Team chưa có ngân sách cho ANTHROPIC_API_KEY (thẻ thanh toán) trong lúc dev/test
 # — Google AI Studio cấp API key MIỄN PHÍ. Thêm ở ĐÚNG MỘT chỗ (file này) là lý
-# do toàn bộ pattern adapter tồn tại (CLAUDE.md bất biến 1): qa.py, trake.py,
+# do toàn bộ pattern adapter tồn tại (docs/handbook.md bất biến 1): qa.py, trake.py,
 # query_understanding.py không đổi một dòng nào khi đổi LLM_BACKEND.
 #
 # ===== Bốn thứ file này lo, để chỗ gọi khỏi phải lo =====

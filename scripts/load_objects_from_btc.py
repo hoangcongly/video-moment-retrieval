@@ -10,7 +10,7 @@
 # `data/raw/btc/objects/L25_V064/001.json` ↔ frame_map.parquet: kf_id
 # "L25_V064#k0001", btc_ordinal=1 — ordinal trong tên file (3 chữ số) khớp
 # đúng btc_ordinal, kf_id = "{video_id}#k{ordinal:04d}" (4 chữ số, có "#k").
-# Đây là khoá join DUY NHẤT (CLAUDE.md bất biến 2) — sai định dạng ở đây thì
+# Đây là khoá join DUY NHẤT (docs/handbook.md bất biến 2) — sai định dạng ở đây thì
 # nhánh `objects` không bao giờ khớp được với Milvus/OCR dù chạy không lỗi.
 #
 # Field `detection_class_entities` dùng làm label (tên người đọc được, tiếng

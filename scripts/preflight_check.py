@@ -49,7 +49,7 @@ PASS = "ĐẠT"
 FAIL = "KHÔNG ĐẠT"
 SKIP = "BỎ QUA"
 
-# Ngân sách độ trễ của MỘT truy vấn, tính bằng giây (CLAUDE.md mục 2, luật 2:
+# Ngân sách độ trễ của MỘT truy vấn, tính bằng giây (docs/handbook.md mục 2, luật 2:
 # "≤ 30s từ lúc gõ query tới lúc có kết quả trên màn hình").
 #
 # Để ở đây chứ không trong data/config/ vì đây không phải tham số tune — nó là
@@ -474,7 +474,7 @@ def check_api_health() -> tuple[bool | None, str]:
 
 # ============================================================ C. DỮ LIỆU
 
-# File dẫn xuất và người sở hữu — để báo lỗi biết đi hỏi ai (CLAUDE.md mục 13).
+# File dẫn xuất và người sở hữu — để báo lỗi biết đi hỏi ai (docs/handbook.md mục 13).
 REQUIRED_PARQUET = {
     "video_info.parquet": "Thạch (R1.1)",
     "frame_map.parquet": "Thạch (R1.1)",
@@ -508,7 +508,7 @@ def check_parquet() -> tuple[bool | None, str]:
 
 
 def check_meta_json() -> tuple[bool | None, str]:
-    """Mỗi parquet phải đi kèm `.meta.json` (CLAUDE.md bất biến 8).
+    """Mỗi parquet phải đi kèm `.meta.json` (docs/handbook.md bất biến 8).
 
     Không có meta thì không ai biết file sinh ra lúc nào, từ commit nào, bằng
     tham số gì — và lúc số liệu trông lạ thì không truy được là dữ liệu cũ hay
@@ -613,7 +613,7 @@ def check_frame_assets() -> tuple[bool | None, str]:
 # ============================================================ D. KHÔNG GIAN VECTOR
 
 def check_clip_meta() -> tuple[bool | None, str]:
-    """Index và config phải CÙNG không gian vector (CLAUDE.md bất biến 2).
+    """Index và config phải CÙNG không gian vector (docs/handbook.md bất biến 2).
 
     `strict=True` ở đây (search.py dùng `strict=False`): search phải chạy tiếp
     khi chưa nạp features, còn preflight thì ngược lại — chưa nạp là chưa sẵn

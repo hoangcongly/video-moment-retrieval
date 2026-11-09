@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Hook PostToolUse: chạy pytest ngay sau mỗi lần Claude sửa file .py trong repo.
 #
-# Vì sao cần: repo này đầy "lỗi im lặng" (CLAUDE.md mục 12) — sửa sai không
+# Vì sao cần: repo này đầy "lỗi im lặng" (docs/handbook.md mục 12) — sửa sai không
 # crash, chỉ trả kết quả sai. Đã có 810 test khoá các bất biến đó lại, nhưng
 # test chỉ có giá trị nếu được chạy. Hook do HARNESS gọi, không phải do Claude
 # tự nhớ, nên không thể "quên chạy test".
@@ -12,7 +12,7 @@
 set -uo pipefail
 
 # Tự suy repo từ vị trí script (scripts/hooks/x.sh -> lên 2 cấp) thay vì
-# hardcode: AGENTS.md ghi teammate chạy Windows `C:\dev\aic2026`, path tuyệt
+# hardcode: docs/handbook.md ghi teammate chạy Windows `C:\dev\aic2026`, path tuyệt
 # đối của một máy sẽ làm hook chết câm trên máy khác.
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
