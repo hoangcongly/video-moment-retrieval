@@ -62,6 +62,8 @@ def _score(query_id: str, task_type: str, final: float, **extra) -> dict:
 
 
 def _eligible_payloads():
+    if not (REPO_ROOT / "dev_set/queries/holdout_kis.jsonl").exists():
+        pytest.skip("needs the non-redistributable contest query files")
     holdout = json.loads(
         (REPO_ROOT / "dev_set/manifests/batch1_holdout13.json").read_text(encoding="utf-8")
     )

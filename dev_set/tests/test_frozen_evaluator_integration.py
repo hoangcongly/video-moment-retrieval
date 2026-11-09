@@ -6,6 +6,8 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
+import pytest
+
 from backend.tasks.runner import QueryRun
 from data.config.submit_format import Answer
 from dev_set.tools.promotion_gate import assess_promotion
@@ -84,6 +86,8 @@ def test_batch1_holdout13_manifest_loads_against_production_ground_truth():
     nên `_load_frozen_inputs()` crash ngay ở câu đầu — bug này không bị bắt vì
     integration test phía dưới tự sinh GT tạm, không đọc file thật.
     """
+    if not (REPO_ROOT / "dev_set/ground_truth").exists():
+        pytest.skip("needs the non-redistributable contest ground truth")
     from dev_set.tools.run_evaluation import _load_frozen_inputs
 
     manifest_id, queries, gts, paths = _load_frozen_inputs(
@@ -100,6 +104,8 @@ def test_evaluator_frozen_artifact_di_thang_den_promotion_eligible(
     monkeypatch, tmp_path,
 ):
     """Bỏ lọc manifest/hash GT ở producer sẽ làm gate cuối không còn ELIGIBLE."""
+    if not (REPO_ROOT / "dev_set/queries/holdout_kis.jsonl").exists():
+        pytest.skip("needs the non-redistributable contest query files")
     from dev_set.tools import run_evaluation as evaluation
 
     holdout, regression, gt_by_id, paths = _verified_manifests_and_gt(tmp_path)

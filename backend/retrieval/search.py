@@ -16,7 +16,7 @@
 # → không cần chuẩn hoá, không cần tune trọng số (xem data/config/search_weights.py).
 #
 # ===== Vì sao mỗi kết quả phải mang theo thứ hạng từng nhánh =====
-# BẮT BUỘC (CLAUDE.md bất biến 7). Khi một câu trượt, cần biết ngay "vector xếp
+# BẮT BUỘC (docs/handbook.md bất biến 7). Khi một câu trượt, cần biết ngay "vector xếp
 # nó thứ 400 nhưng ocr xếp thứ 2" — không có số này thì phân tích lỗi thành đoán
 # mò, mà tuần sau chỉ có 7 ngày để sửa. Mỗi kết quả trả kèm `ranks` + `contrib`.
 #
@@ -443,9 +443,16 @@ def _search_core(
     VLM rerank thử nghiệm ở CLI `search.py --rerank`) — hàm này KHÔNG public,
     `search()` công khai bên dưới không có tham số rerank, nên `solve_query()`
     và mọi caller production không bao giờ với tới VLM qua đây (bất biến #9
-    AGENTS.md: VLM/local nặng không nằm trong đường chạy online, trừ Q&A qua
+    docs/handbook.md: VLM/local nặng không nằm trong đường chạy online, trừ Q&A qua
     `llm()` adapter).
     """
+    # Kiểm giá trị của CALLER trước, rồi mới áp cổng ENABLED: caller truyền 1.5
+    # là một bug của caller dù tính năng đang bật hay tắt. Kiểm sau cổng thì bug
+    # đó bị nuốt lặng và chỉ lộ ra vào ngày ai đó bật tính năng lên.
+    if video_prior_alpha is not None and not 0.0 <= float(video_prior_alpha) <= 1.0:
+        raise ValueError(
+            f"video_prior_alpha phải trong [0,1], nhận {video_prior_alpha}"
+        )
     if query_en is None:
         from backend.retrieval.text_query import translate_to_english
         try:
@@ -582,13 +589,6 @@ def _search_core(
     # Cộng dồn bằng chứng của MỌI nhánh theo video, chặn ở VOTE_CAP dòng đầu mỗi
     # nhánh để video dài không thắng bằng số lượng. alpha=0 -> không đổi gì.
     from data.config.video_prior import ALPHA as VP_ALPHA, ENABLED as VP_ON, VOTE_CAP
-    # Kiểm giá trị của CALLER trước, rồi mới áp cổng ENABLED: caller truyền 1.5
-    # là một bug của caller dù tính năng đang bật hay tắt. Kiểm sau cổng thì bug
-    # đó bị nuốt lặng và chỉ lộ ra vào ngày ai đó bật tính năng lên.
-    if video_prior_alpha is not None and not 0.0 <= float(video_prior_alpha) <= 1.0:
-        raise ValueError(
-            f"video_prior_alpha phải trong [0,1], nhận {video_prior_alpha}"
-        )
     alpha = VP_ALPHA if video_prior_alpha is None else float(video_prior_alpha)
     if not VP_ON:
         alpha = 0.0
@@ -788,7 +788,7 @@ def _video_diverse_order(
     Vì sao: BTC chấm `video_id` trước đã — sai video thì frame đúng cũng 0 điểm.
     Mà bảng thuần theo điểm để một video chiếm nhiều dòng liên tiếp, nên video
     đúng đứng hạng 7 ở tầng nhánh có thể rơi xuống dòng 85 (đo được: p1-19).
-    Đúng luật "thứ tự nộp XEN KẼ theo shot, không gom" của CLAUDE.md mục 6.
+    Đúng luật "thứ tự nộp XEN KẼ theo shot, không gom" của docs/handbook.md mục 6.
 
     Cách xếp:
       1. Điểm mỗi video = (1-α)·rrf_tốt_nhất_chuẩn_hoá + α·phiếu_bầu_chuẩn_hoá

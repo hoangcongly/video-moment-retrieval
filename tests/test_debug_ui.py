@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 pytest.importorskip("streamlit", reason="app/requirements.txt chưa cài")
@@ -17,7 +19,7 @@ from streamlit.testing.v1 import AppTest  # noqa: E402
 
 from app.debug_ui import query_id_of  # noqa: E402
 
-DUONG_DAN = "app/debug_ui.py"
+DUONG_DAN = str(Path(__file__).resolve().parents[1] / "app" / "debug_ui.py")
 
 
 def _chay() -> AppTest:

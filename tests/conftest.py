@@ -9,6 +9,13 @@ from functools import lru_cache
 
 import pytest
 
+from scripts.make_synthetic_catalog import DEFAULT_OUTPUT, build as build_synthetic_catalog
+
+# Contest tables cannot be redistributed. A real catalog is used when one is present;
+# otherwise tests run against invented videos with the same schema.
+if not (DEFAULT_OUTPUT / "video_info.parquet").exists():
+    build_synthetic_catalog()
+
 from backend.export import QuerySubmission, all_video_ids, n_frames_of
 from data.config.submit_format import Answer
 

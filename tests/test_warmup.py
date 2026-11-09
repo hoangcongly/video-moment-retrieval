@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from backend.indexing import milvus_client
+from backend.indexing import load_clip, milvus_client
 from scripts import warmup
 
 
@@ -31,6 +31,7 @@ def _dat_nhanh_phu(monkeypatch, bat: bool) -> None:
 def test_kiem_milvus_bao_hong_khi_thieu_collection_cua_nhanh_dang_bat(monkeypatch) -> None:
     """Warmup phải chặn release nếu nhánh vector phụ ĐANG BẬT mà không có index."""
     monkeypatch.setattr(milvus_client, "connect", lambda: _MilvusChiCoClip())
+    monkeypatch.setattr(load_clip, "assert_index_meta", lambda strict=True: None)
     _dat_nhanh_phu(monkeypatch, bat=True)
 
     with pytest.raises(RuntimeError, match="keyframes_siglip2"):
@@ -45,6 +46,7 @@ def test_kiem_milvus_khong_doi_hoi_collection_cua_nhanh_da_tat(monkeypatch) -> N
     qua màn hình đỏ — và lần sau có nhánh chết thật cũng không ai tin nữa.
     """
     monkeypatch.setattr(milvus_client, "connect", lambda: _MilvusChiCoClip())
+    monkeypatch.setattr(load_clip, "assert_index_meta", lambda strict=True: None)
     _dat_nhanh_phu(monkeypatch, bat=False)
 
     ket_qua = warmup._kiem_milvus()
