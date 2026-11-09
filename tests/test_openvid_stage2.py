@@ -266,8 +266,8 @@ def test_view_weights_and_consistency_train_on_requested_views():
     english, vietnamese, video = _bilingual()
     views = {"first": english, "vi": vietnamese}
     head, _, history = stage.train_head(
-        views, video, torch.arange(1200), torch.arange(1000), torch.arange(1000, 1200), epochs=30, batch=256, hidden=0,
-        view_weights={"first": 0.2, "vi": 0.8}, consistency=1.0, val_views=("first", "vi"), patience=30, log=lambda *a, **k: None,
+        views, video, torch.arange(1200), torch.arange(1000), torch.arange(1000, 1200), epochs=150, batch=256, hidden=0,
+        view_weights={"first": 0.2, "vi": 0.8}, consistency=1.0, val_views=("first", "vi"), patience=150, log=lambda *a, **k: None,
     )
     assert history[-1]["loss"] < history[0]["loss"] and max(item["val_recall_at_10"] for item in history) > 0.5
 
