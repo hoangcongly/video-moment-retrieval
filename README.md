@@ -59,22 +59,42 @@ system also needs Milvus, Elasticsearch and the contest data; see
 ## Encoder runtime benchmark
 
 How much can the CLIP encoders be shrunk before ranking quality moves? Each variant was measured
-on 1,000 COCO val2017 images and 5,001 caption queries, using 4 CPU threads on an Apple M5.
+on 1,000 COCO val2017 images and 5,001 caption queries with 4 CPU threads, on two architectures.
+
+**x86-64 (AMD EPYC 9V74, GitHub-hosted runner)**
+
+| Variant | Size (MB) | Text p50 (ms) | Image p50 (ms) | Recall@5 | Cosine to PyTorch (text) |
+|---|---:|---:|---:|---:|---:|
+| PyTorch FP32 | 577 | 84.0 | 128.9 | 0.781 | 1.0000 |
+| ONNX Runtime FP32 | 578 | 128.0 | 187.9 | 0.781 | 1.0000 |
+| ONNX Runtime INT8 (dynamic) | 225 | 45.4 | 55.8 | 0.682 | 0.8298 |
+| **OpenVINO FP32** | **578** | **32.0** | **45.5** | **0.780** | **1.0000** |
+| OpenVINO INT8 (NNCF defaults) | 148 | 18.7 | 25.7 | 0.741 | 0.9430 |
+
+**ARM64 (Apple M5)**
 
 | Variant | Size (MB) | Text p50 (ms) | Image p50 (ms) | Recall@5 | Cosine to PyTorch (text) |
 |---|---:|---:|---:|---:|---:|
 | PyTorch FP32 | 577 | 10.7 | 15.9 | 0.781 | 1.0000 |
 | ONNX Runtime FP32 | 578 | 7.8 | 11.7 | 0.781 | 1.0000 |
-| **ONNX Runtime INT8 (dynamic)** | **225** | **7.6** | **11.1** | **0.772** | **0.9927** |
+| ONNX Runtime INT8 (dynamic) | 225 | 7.6 | 11.1 | 0.772 | 0.9927 |
 | OpenVINO FP32 | 578 | 13.1 | 19.6 | 0.782 | 0.9994 |
 | OpenVINO INT8 (NNCF defaults) | 148 | 10.6 | 18.2 | 0.712 | 0.9374 |
 
-ONNX Runtime INT8 cuts the artifact size by 61% for a 0.9-point Recall@5 loss. OpenVINO INT8 with
-default NNCF settings loses about 7 points, so it is not acceptable without tuning. OpenVINO is
-built with Intel CPUs in mind, so these ARM timings should not be read as a general comparison.
+The main finding is that a quantized model's quality depends on the CPU it runs on:
 
-Query encoding can use an export through `CLIP_TEXT_ONNX=path/to/text.onnx`. Reproduce or extend
-the table with:
+- On x86, OpenVINO FP32 is 2.6x faster than PyTorch on text with no meaningful Recall@5 change.
+- OpenVINO INT8 is 4.5x faster on text and 74% smaller, but costs 4.0 points of Recall@5 on x86
+  and 6.9 points on ARM with default NNCF settings.
+- ONNX Runtime dynamic INT8 loses only 0.9 points on ARM and 9.9 points on x86. The same artifact
+  cannot be validated on one architecture and deployed on another.
+
+No INT8 variant is recommended on x86 yet. The CPU above is AMD, so the numbers say nothing
+specific about Intel hardware. Latency on a shared CI runner is also noisier than on a dedicated
+machine.
+
+Query encoding can use an FP32 export through `CLIP_TEXT_ONNX=path/to/text.onnx`. Raw results are
+in [`benchmarks/encoder_export/results/`](benchmarks/encoder_export/results/). To reproduce:
 
 ```bash
 pip install -r benchmarks/requirements.txt
