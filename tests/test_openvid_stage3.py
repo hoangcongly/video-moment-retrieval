@@ -187,15 +187,22 @@ def test_a_clip_that_is_rate_limited_while_decoding_is_read_again(monkeypatch):
         def take_blobs(self, column, ids):
             if len(ids) == 1:
                 self.single += 1
-            return [f"blob-{row}" for row in ids]
+            return [Remote(f"blob-{row}".encode()) for row in ids]
+
+    class Remote:
+        def __init__(self, data):
+            self.data = data
+
+        def readall(self):
+            return self.data
 
     attempts = []
 
-    def fake_sample(blob, frames):
-        attempts.append(blob)
+    def fake_sample(source, frames):
+        attempts.append(source)
         if len(attempts) == 1:
             raise OSError("RateLimited")
-        return [blob]
+        return [source.read().decode()]
 
     monkeypatch.setattr(stage, "sample_frames", fake_sample)
     monkeypatch.setattr(stage, "wait_for_rate_limit", lambda: None)

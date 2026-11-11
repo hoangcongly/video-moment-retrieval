@@ -20,7 +20,7 @@ GATE_TOLERANCE = 0.01
 DEV_VERIFY_QUERIES = 300
 TEST_VERIFY_QUERIES = 400
 SHORT_QUERY_WORDS = 12
-READ_WORKERS = 4
+READ_WORKERS = 8
 TRANSLATE_PROMPT = (
     "Translate this Vietnamese video search query into English. Keep every object, color and action. "
     "Reply with only the English query.\n\n{query}"

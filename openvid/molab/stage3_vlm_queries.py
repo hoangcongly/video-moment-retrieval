@@ -115,8 +115,13 @@ def with_rate_limit_retry(action, attempts: int = 10, wait=wait_for_rate_limit):
 
 
 def read_clip_frames(dataset, row_ids, frame_counts, failures: list, workers: int = 1):
-    """Decode clips by source row id. Ids are sorted so each blob lines up with its row."""
+    """Decode clips by source row id. Ids are sorted so each blob lines up with its row.
+
+    Each clip is fetched whole in one read: decoding straight from the remote file costs dozens
+    of small requests per clip, which exhausts the hub's request quota.
+    """
     import concurrent.futures
+    import io
 
     order = sorted(range(len(row_ids)), key=lambda position: row_ids[position])
     blobs = with_rate_limit_retry(lambda: dataset.take_blobs("video_blob", ids=[row_ids[position] for position in order]))
@@ -128,7 +133,7 @@ def read_clip_frames(dataset, row_ids, frame_counts, failures: list, workers: in
 
         def attempt():
             source = ready.pop() if ready else dataset.take_blobs("video_blob", ids=[row_ids[position]])[0]
-            return sample_frames(source, frame_counts[position])
+            return sample_frames(io.BytesIO(source.readall()), frame_counts[position])
 
         try:
             output[position] = with_rate_limit_retry(attempt)
