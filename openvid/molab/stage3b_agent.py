@@ -20,7 +20,7 @@ GATE_TOLERANCE = 0.01
 DEV_VERIFY_QUERIES = 300
 TEST_VERIFY_QUERIES = 400
 SHORT_QUERY_WORDS = 12
-READ_WORKERS = 8
+READ_WORKERS = 4
 TRANSLATE_PROMPT = (
     "Translate this Vietnamese video search query into English. Keep every object, color and action. "
     "Reply with only the English query.\n\n{query}"
@@ -189,9 +189,9 @@ def verify_top(agent, read_frames, queries, candidates, mask, cost: dict, chunk:
     active = np.flatnonzero(mask.detach().cpu().numpy())
     for start in range(0, len(active), chunk):
         group = [int(query) for query in active[start:start + chunk]]
-        started = time.time()
+        started, waited = time.time(), RATE_LIMIT["seconds"]
         frames = read_frames(sorted({row for query in group for row in rows[query]}))
-        cost["read_seconds"] += time.time() - started
+        cost["read_seconds"] += max(time.time() - started - (RATE_LIMIT["seconds"] - waited), 0.0)
         items, slots = [], []
         for query in group:
             if all(frames.get(row) for row in rows[query]):
@@ -472,6 +472,7 @@ def run_stage3b(token: str) -> None:
             "dropped_foreign_script": test_foreign,
             "clip_read_failures": len(failures),
             "translation_fallbacks": agent.translation_fallbacks,
+            "rate_limit_waits": RATE_LIMIT["count"],
             "results": results,
             "vi_over_en_recall_at_10": {"no_translation_no_rerank": round(results["vi_no_translation_no_rerank"]["recall_at_10"] / max(results["en_no_rerank"]["recall_at_10"], 1e-6), 3), "final": ratio("vi_final"), "final_heldout_translator": ratio("vi_final_heldout_translator")},
             "agent": agent_results,

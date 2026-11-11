@@ -131,3 +131,75 @@ def test_invalid_replies_are_counted_and_finished_parts_are_skipped(tmp_path):
 
     again, count = stage.cached_queries(api, np.asarray([1, 2, 3]), must_not_run, must_not_run, tmp_path, download, part_size=2, batch=2)
     assert sorted(again) == [1] and count == 2
+
+
+def test_rate_limited_calls_wait_and_retry():
+    calls, waits = [], []
+
+    def action():
+        calls.append(1)
+        if len(calls) < 3:
+            raise OSError("LanceError(IO): Generic RateLimited error: status: 429")
+        return "ok"
+
+    assert stage.with_rate_limit_retry(action, wait=lambda: waits.append(1)) == "ok"
+    assert len(calls) == 3 and len(waits) == 2
+
+
+def test_other_errors_are_not_retried():
+    calls = []
+
+    def action():
+        calls.append(1)
+        raise ValueError("no decodable frame")
+
+    with pytest.raises(ValueError):
+        stage.with_rate_limit_retry(action, wait=lambda: None)
+    assert len(calls) == 1
+
+
+def test_a_persistent_rate_limit_is_raised_in_the_end():
+    def action():
+        raise OSError("RateLimited")
+
+    with pytest.raises(OSError):
+        stage.with_rate_limit_retry(action, attempts=3, wait=lambda: None)
+
+
+def test_threads_that_hit_the_limit_together_share_one_wait():
+    state = dict(stage.RATE_LIMIT)
+    stage.RATE_LIMIT.update({"until": 0.0, "seconds": 0.0, "count": 0})
+    slept = []
+    try:
+        stage.wait_for_rate_limit(now=lambda: 100.0, sleep=slept.append)
+        stage.wait_for_rate_limit(now=lambda: 120.0, sleep=slept.append)
+        assert slept == [stage.RATE_LIMIT_WAIT, stage.RATE_LIMIT_WAIT - 20.0]
+        assert stage.RATE_LIMIT["count"] == 1 and stage.RATE_LIMIT["seconds"] == stage.RATE_LIMIT_WAIT
+    finally:
+        stage.RATE_LIMIT.update(state)
+
+
+def test_a_clip_that_is_rate_limited_while_decoding_is_read_again(monkeypatch):
+    class Dataset:
+        def __init__(self):
+            self.single = 0
+
+        def take_blobs(self, column, ids):
+            if len(ids) == 1:
+                self.single += 1
+            return [f"blob-{row}" for row in ids]
+
+    attempts = []
+
+    def fake_sample(blob, frames):
+        attempts.append(blob)
+        if len(attempts) == 1:
+            raise OSError("RateLimited")
+        return [blob]
+
+    monkeypatch.setattr(stage, "sample_frames", fake_sample)
+    monkeypatch.setattr(stage, "wait_for_rate_limit", lambda: None)
+    dataset, failures = Dataset(), []
+    clips = stage.read_clip_frames(dataset, [7], [8], failures)
+    assert clips == [["blob-7"]] and failures == []
+    assert dataset.single == 2  # the first batch read, then one re-read after the limit

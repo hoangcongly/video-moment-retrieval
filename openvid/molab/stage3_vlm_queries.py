@@ -79,18 +79,59 @@ def load_source_index(folder: str):
     return index, {path for path, count in seen.items() if count > 1}
 
 
+RATE_LIMIT_WAIT = 65
+RATE_LIMIT = {"until": 0.0, "seconds": 0.0, "count": 0}
+
+
+def is_rate_limited(error) -> bool:
+    text = str(error)
+    return "RateLimited" in text or "status: 429" in text
+
+
+def wait_for_rate_limit(now=time.time, sleep=time.sleep) -> None:
+    """Sleep until the shared deadline; threads that hit the limit together wait once, not once each."""
+    import threading
+
+    lock = RATE_LIMIT.setdefault("lock", threading.Lock())
+    with lock:
+        current = now()
+        if RATE_LIMIT["until"] <= current:
+            RATE_LIMIT["until"] = current + RATE_LIMIT_WAIT
+            RATE_LIMIT["seconds"] += RATE_LIMIT_WAIT
+            RATE_LIMIT["count"] += 1
+        remaining = RATE_LIMIT["until"] - current
+    sleep(max(remaining, 0.0))
+
+
+def with_rate_limit_retry(action, attempts: int = 10, wait=wait_for_rate_limit):
+    """Run `action`, waiting out the hub's rate limit instead of failing or dropping the clip."""
+    for attempt in range(attempts):
+        try:
+            return action()
+        except Exception as error:
+            if not is_rate_limited(error) or attempt == attempts - 1:
+                raise
+            wait()
+
+
 def read_clip_frames(dataset, row_ids, frame_counts, failures: list, workers: int = 1):
     """Decode clips by source row id. Ids are sorted so each blob lines up with its row."""
     import concurrent.futures
 
     order = sorted(range(len(row_ids)), key=lambda position: row_ids[position])
-    blobs = dataset.take_blobs("video_blob", ids=[row_ids[position] for position in order])
+    blobs = with_rate_limit_retry(lambda: dataset.take_blobs("video_blob", ids=[row_ids[position] for position in order]))
     output = [None] * len(row_ids)
 
     def decode(item):
         position, blob = item
+        ready = [blob]
+
+        def attempt():
+            source = ready.pop() if ready else dataset.take_blobs("video_blob", ids=[row_ids[position]])[0]
+            return sample_frames(source, frame_counts[position])
+
         try:
-            output[position] = sample_frames(blob, frame_counts[position])
+            output[position] = with_rate_limit_retry(attempt)
         except Exception as error:
             failures.append(f"{row_ids[position]}: {type(error).__name__}")
 
