@@ -134,6 +134,61 @@ languages. `openvid/molab/stage3b_agent.py` adds query translation, BGE-reranker
 cross-encoder reranking and uncertainty-gated VLM frame verification. Full protocol and negative
 findings are in [`openvid/README.md`](openvid/README.md).
 
+## Production serving & HTTP load benchmark
+
+Beyond batch contest scripts, [`serving/`](serving/) packages the retrieval stack as a standalone
+**FastAPI microservice** (`Dockerfile` included) over any indexed open video — with no Milvus,
+Elasticsearch, or external API keys required:
+
+- **Multi-backend text encoder** (`serving/encoder.py`): swap `SERVING_BACKEND=pytorch|onnx|openvino`
+  without code changes, backed by a thread-safe **partial-batch LRU embedding cache** and strict
+  vector-space provenance + L2-norm checks.
+- **Hybrid retrieval & temporal DP** (`serving/engine.py`): multi-anchor Dense CLIP + optional
+  Okapi BM25 Weighted RRF (`k = 7`) with per-branch rank breakdown, batched encoding
+  (`POST /v1/search/batch`), and TRAKE-style **ordered multi-event sequence localization**
+  (`POST /v1/search/sequence`).
+- **Observability & live console** (`serving/app.py`, `serving/static/index.html`): deep `/ready`
+  probe (HTTP 503 on missing index/encoder), Prometheus `/metrics` + `/metrics/json` rolling
+  p50/p95/p99 latencies, and a zero-build interactive Web UI at `/`.
+
+```bash
+make demo                        # index open-license Big Buck Bunny (596 keyframes / 121 shots)
+make export-onnx                 # export 242.6 MB FP32 CLIP text encoder (min cosine = 1.000000)
+SERVING_BACKEND=onnx SERVING_MODEL_PATH=serving/.cache/clip_text.onnx make serve
+# Open http://localhost:8000 (Web UI), /docs (OpenAPI), or /metrics (Prometheus)
+```
+
+Or run in Docker:
+
+```bash
+docker build -t video-moment-retrieval:latest .
+docker run --rm -p 8000:8000 -v "$PWD/demo/.cache:/app/demo/.cache" video-moment-retrieval:latest
+```
+
+**Live HTTP load benchmark** (Apple Silicon ARM64, 4 CPU threads, real FastAPI/Uvicorn server over
+the 596-keyframe / 121-shot Big Buck Bunny index; raw output in
+[`benchmarks/serving/results/apple-m5.json`](benchmarks/serving/results/apple-m5.json)):
+
+| Backend | Scenario | Queries/s (QPS) | p50 (ms) | p95 (ms) | p99 (ms) |
+|---|---|---:|---:|---:|---:|
+| `pytorch` | Cold cache (c=1) | 81.3 | 12.23 | 12.48 | 12.59 |
+| `pytorch` | Cold cache (c=4) | 133.8 | 29.14 | 35.31 | 36.26 |
+| `pytorch` | Warm LRU cache (c=4) | **967.4** | **3.46** | **9.60** | 12.87 |
+| `pytorch` | Cold batched (batch=16) | 67.0 | 266.02 | 297.65 | 300.44 |
+| **`onnx` (FP32)** | **Cold cache (c=1)** | **107.5** | **9.10** | **9.63** | **11.60** |
+| **`onnx` (FP32)** | **Cold cache (c=4)** | **187.5** | **19.98** | **25.40** | **28.89** |
+| `onnx` (FP32) | Warm LRU cache (c=4) | 891.8 | 3.84 | 10.56 | 13.68 |
+| `onnx` (FP32) | Cold batched (batch=16) | 69.2 | 232.88 | 290.24 | 305.70 |
+
+Key serving observations:
+- Exporting only the text encoder to ONNX FP32 cuts runtime artifact size from 577 MB to **242.6 MB**
+  at `1.000000` cosine parity and raises cold HTTP throughput by **+32% at c=1** (`81.3 → 107.5 QPS`)
+  and **+40% at c=4** (`133.8 → 187.5 QPS`).
+- The bounded LRU embedding cache cuts p50 latency ~5× (`19.98 → 3.84 ms`) and sustains **892–967 QPS**.
+- **Negative CPU batching finding:** large single-request batches (`batch=16`) serialize across 4 CPU
+  threads and exceed L1/L2 cache working sets, delivering lower throughput (`67–69 QPS`) and 10× higher
+  latency than concurrent `batch=1` requests (`187.5 QPS`). Re-run on any machine via `make load-test`.
+
 ## How it works
 
 ```mermaid
@@ -167,11 +222,11 @@ against silent errors. Some decisions that came from measurement:
 make test
 ```
 
-The suite has 995 tests: 952 pass and 43 skip because they need contest files. Tests run against
+The suite has 1,005 tests: 962 pass and 43 skip because they need contest files. Tests run against
 a generated catalog with the same schema as the contest tables
 ([`scripts/make_synthetic_catalog.py`](scripts/make_synthetic_catalog.py)), so CI needs no private
-data. That catalog checks code behavior only; the scores above come from the real contest data
-and OpenVid-1M.
+data. That catalog checks code behavior only; the scores above come from the real contest data,
+OpenVid-1M, COCO val2017, and live HTTP serving benchmarks.
 
 ## Limitations
 
@@ -186,7 +241,7 @@ and OpenVid-1M.
 
 | Member | Main areas |
 |---|---|
-| [Hoàng Công Lý](https://github.com/hoangcongly) | KIS pipeline, evaluation tooling, SigLIP2 integration, post-mortem, ONNX/OpenVINO benchmark, OpenVid-1M bilingual retrieval, this portfolio version |
+| [Hoàng Công Lý](https://github.com/hoangcongly) | KIS pipeline, evaluation tooling, SigLIP2 integration, post-mortem, ONNX/OpenVINO benchmark, OpenVid-1M bilingual retrieval, serving microservice & load benchmark, this portfolio version |
 | [Cts7426](https://github.com/Cts7426) | Search and indexing, Q&A hypotheses, release workflow |
 | Ngô Xuân Minh Hoàng | Slot allocator, debug UI and labeling, preflight checks |
 

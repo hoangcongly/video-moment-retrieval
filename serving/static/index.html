@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Video Moment Retrieval — Live Serving Console</title>
+  <style>
+    :root {
+      --bg: #0c1017;
+      --panel: #141a24;
+      --border: #232d3f;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #4f8cff;
+      --green: #38c172;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 16px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: var(--panel);
+    }
+    header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+    .meta-pills { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #1b2433;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .pill strong { color: var(--text); }
+    .pill.ok { border-color: rgba(56, 193, 114, 0.45); color: var(--green); }
+    main { max-width: 1120px; margin: 24px auto; padding: 0 20px 60px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab {
+      background: var(--panel);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    textarea, input[type="text"], input[type="number"] {
+      width: 100%;
+      background: #0d131d;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    .row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-top: 12px; }
+    .row > .grow { flex: 1; min-width: 200px; }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    button.primary:disabled { opacity: 0.5; cursor: wait; }
+    .examples { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .chip {
+      font-size: 12px;
+      background: #1a2332;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+    .chip:hover { color: var(--text); border-color: var(--accent); }
+    .telemetry {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 10px 14px;
+      background: #101622;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 16px;
+    }
+    .telemetry span strong { color: var(--text); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .hit {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .hit img {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      display: block;
+      background: #080b10;
+    }
+    .hit-body { padding: 10px 12px; font-size: 12px; }
+    .hit-top { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 4px; }
+    .ranks { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .rank-tag {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: #1b2433;
+      color: var(--muted);
+    }
+    .seq-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .seq-header { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 10px; color: var(--muted); }
+    .seq-header strong { color: var(--text); }
+    .seq-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .error { color: #f87171; font-size: 13px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Video Moment Retrieval · Live Serving Console</h1>
+    <div class="meta-pills" id="metaPills">
+      <span class="pill">Loading index status…</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="tabs">
+      <button class="tab active" id="tabMoment" onclick="setMode('moment')">Moment Search (RRF)</button>
+      <button class="tab" id="tabSequence" onclick="setMode('sequence')">Temporal Sequence (TRAKE DP)</button>
+      <a class="tab" href="/docs" style="text-decoration:none;">OpenAPI Docs</a>
+      <a class="tab" href="/metrics" style="text-decoration:none;">Prometheus /metrics</a>
+    </div>
+
+    <div class="card" id="momentPanel">
+      <label for="queryInput">Query descriptions (one anchor per line — paraphrased anchors of the same moment are fused with RRF)</label>
+      <textarea id="queryInput" rows="2" placeholder="a giant rabbit standing in a green meadow&#10;a big fluffy bunny on the grass"></textarea>
+      <div class="row">
+        <div class="grow">
+          <label for="bm25Input">Optional lexical BM25 keywords (used when OCR/ASR/caption metadata is indexed)</label>
+          <input id="bm25Input" type="text" placeholder="Optional exact keywords…" />
+        </div>
+        <div style="width:90px;">
+          <label for="topK">Top K</label>
+          <input id="topK" type="number" min="1" max="50" value="6" />
+        </div>
+        <button class="primary" id="searchBtn" onclick="runMomentSearch()">Search</button>
+      </div>
+      <div class="examples">
+        <span class="chip" onclick="useExample('a giant rabbit standing in a green meadow\na big fluffy bunny on the grass')">Giant rabbit in meadow</span>
+        <span class="chip" onclick="useExample('a butterfly flying near flowers')">Butterfly near flowers</span>
+        <span class="chip" onclick="useExample('a squirrel holding a nut on a branch')">Squirrel on branch</span>
+        <span class="chip" onclick="useExample('small birds sitting on a tree branch')">Birds on branch</span>
+      </div>
+      <div id="momentError" class="error"></div>
+    </div>
+
+    <div class="card" id="sequencePanel" style="display:none;">
+      <label for="seqInput">Ordered events (one event per line — temporal DP finds strictly time-ordered shot sequences)</label>
+      <textarea id="seqInput" rows="3" placeholder="a giant rabbit waking up in a cave&#10;a butterfly flying near flowers&#10;three rodents laughing in the forest"></textarea>
+      <div class="row">
+        <div style="width:120px;">
+          <label for="minGap">Min gap (s)</label>
+          <input id="minGap" type="number" min="0" step="0.5" value="2.0" />
+        </div>
+        <div style="width:90px;">
+          <label for="seqTopK">Top K</label>
+          <input id="seqTopK" type="number" min="1" max="10" value="3" />
+        </div>
+        <button class="primary" id="seqBtn" onclick="runSequenceSearch()">Find Sequences</button>
+      </div>
+      <div id="seqError" class="error"></div>
+    </div>
+
+    <div id="telemetryBar" class="telemetry" style="display:none;"></div>
+    <div id="results"></div>
+  </main>
+
+  <script>
+    async function loadInfo() {
+      try {
+        const res = await fetch('/v1/index/info');
+        if (!res.ok) throw new Error(await res.text());
+        const d = await res.json();
+        document.getElementById('metaPills').innerHTML = `
+          <span class="pill ok">READY</span>
+          <span class="pill">Backend: <strong>${d.encoder_backend}</strong></span>
+          <span class="pill">Frames: <strong>${d.frames}</strong> · Shots: <strong>${d.shots}</strong></span>
+          <span class="pill">Duration: <strong>${d.duration_s}s</strong></span>
+          <span class="pill">Cache hit rate: <strong>${(d.cache.hit_rate * 100).toFixed(1)}%</strong></span>
+        `;
+      } catch (e) {
+        document.getElementById('metaPills').innerHTML = `<span class="pill" style="color:#f87171;">Engine unavailable: ${e.message}</span>`;
+      }
+    }
+
+    function setMode(mode) {
+      document.getElementById('momentPanel').style.display = mode === 'moment' ? 'block' : 'none';
+      document.getElementById('sequencePanel').style.display = mode === 'sequence' ? 'block' : 'none';
+      document.getElementById('tabMoment').classList.toggle('active', mode === 'moment');
+      document.getElementById('tabSequence').classList.toggle('active', mode === 'sequence');
+    }
+
+    function useExample(text) {
+      document.getElementById('queryInput').value = text;
+      runMomentSearch();
+    }
+
+    function renderTelemetry(data) {
+      const t = data.timings_ms;
+      const bar = document.getElementById('telemetryBar');
+      bar.style.display = 'flex';
+      bar.innerHTML = `
+        <span>Backend: <strong>${data.backend}</strong></span>
+        <span>Total: <strong>${t.total_ms.toFixed(2)} ms</strong></span>
+        <span>Encode: <strong>${t.encode_ms.toFixed(2)} ms</strong></span>
+        <span>Vector: <strong>${t.vector_ms.toFixed(2)} ms</strong></span>
+        <span>Fusion: <strong>${t.fusion_ms.toFixed(2)} ms</strong></span>
+        <span>Cache: <strong>${data.cache_hits} hit / ${data.cache_misses} miss</strong></span>
+      `;
+    }
+
+    async function runMomentSearch() {
+      const btn = document.getElementById('searchBtn');
+      const err = document.getElementById('momentError');
+      err.textContent = '';
+      const queries = document.getElementById('queryInput').value.split('\n').map(s => s.trim()).filter(Boolean);
+      if (!queries.length) { err.textContent = 'Enter at least one query line.'; return; }
+      btn.disabled = true;
+      try {
+        const res = await fetch('/v1/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            queries,
+            top_k: Number(document.getElementById('topK').value || 6),
+            bm25_query: document.getElementById('bm25Input').value.trim() || null
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Search failed');
+        renderTelemetry(data);
+        document.getElementById('results').innerHTML = `<div class="grid">${data.moments.map(m => `
+          <div class="hit">
+            ${m.thumbnail_url ? `<img src="${m.thumbnail_url}" alt="Shot ${m.shot_id}" loading="lazy" />` : ''}
+            <div class="hit-body">
+              <div class="hit-top"><span>#${m.rank} · ${m.timestamp}</span><span>shot ${m.shot_id}</span></div>
+              <div style="color:var(--muted);">RRF score: ${m.score.toFixed(4)} · frame ${m.frame_id}</div>
+              <div class="ranks">${Object.entries(m.ranks).map(([k, v]) => `<span class="rank-tag">${k}: #${v}</span>`).join('')}</div>
+            </div>
+          </div>
+        `).join('')}</div>`;
+        loadInfo();
+      } catch (e) {
+        err.textContent = e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function runSequenceSearch() {
+      const btn = document.getElementById('seqBtn');
+      const err = document.getElementById('seqError');
+      err.textContent = '';
+      const events = document.getElementById('seqInput').value.split('\n').map(s => s.trim()).filter(Boolean);
+      if (events.length < 2) { err.textContent = 'Enter at least 2 ordered event lines.'; return; }
+      btn.disabled = true;
+      try {
+        const res = await fetch('/v1/search/sequence', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            events,
+            top_k: Number(document.getElementById('seqTopK').value || 3),
+            min_gap_s: Number(document.getElementById('minGap').value || 1.0)
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Sequence search failed');
+        renderTelemetry(data);
+        document.getElementById('results').innerHTML = data.sequences.map(seq => `
+          <div class="seq-card">
+            <div class="seq-header">
+              <strong>Sequence #${seq.rank} · span ${seq.span_s}s</strong>
+              <span>total cosine ${seq.total_score.toFixed(4)} · weakest step ${seq.min_step_score.toFixed(4)}</span>
+            </div>
+            <div class="seq-steps">${seq.steps.map(st => `
+              <div class="hit">
+                ${st.thumbnail_url ? `<img src="${st.thumbnail_url}" alt="Step ${st.event_index + 1}" loading="lazy" />` : ''}
+                <div class="hit-body">
+                  <div class="hit-top"><span>Event ${st.event_index + 1} · ${st.timestamp}</span><span>cos ${st.score.toFixed(3)}</span></div>
+                  <div style="color:var(--muted);">${st.description}</div>
+                </div>
+              </div>
+            `).join('')}</div>
+          </div>
+        `).join('') || '<div class="card">No time-ordered sequence satisfied min_gap_s.</div>';
+        loadInfo();
+      } catch (e) {
+        err.textContent = e.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    loadInfo();
+  </script>
+</body>
+</html>

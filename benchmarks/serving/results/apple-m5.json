@@ -1,0 +1,194 @@
+{
+  "label": "apple-m5",
+  "machine": "arm64",
+  "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "threads": 4,
+  "index_frames": 596,
+  "index_shots": 121,
+  "results": [
+    {
+      "backend": "pytorch",
+      "ready_info": {
+        "ready": true,
+        "encoder_backend": "pytorch",
+        "embedding_dim": 512,
+        "probe_l2_norm": 1.0,
+        "indexed_frames": 596,
+        "indexed_shots": 121,
+        "has_bm25": false
+      },
+      "cold_c1": {
+        "queries": 60,
+        "requests": 60,
+        "elapsed_s": 0.738,
+        "qps": 81.3,
+        "p50_ms": 12.23,
+        "p95_ms": 12.48,
+        "p99_ms": 12.59,
+        "mean_ms": 12.25
+      },
+      "cold_c4": {
+        "queries": 60,
+        "requests": 60,
+        "elapsed_s": 0.449,
+        "qps": 133.76,
+        "p50_ms": 29.14,
+        "p95_ms": 35.31,
+        "p99_ms": 36.26,
+        "mean_ms": 29.75
+      },
+      "warm_c4": {
+        "queries": 160,
+        "requests": 160,
+        "elapsed_s": 0.165,
+        "qps": 967.43,
+        "p50_ms": 3.46,
+        "p95_ms": 9.6,
+        "p99_ms": 12.87,
+        "mean_ms": 4.11
+      },
+      "batch_cold": {
+        "queries": 160,
+        "requests": 10,
+        "elapsed_s": 2.388,
+        "qps": 67.0,
+        "p50_ms": 266.02,
+        "p95_ms": 297.65,
+        "p99_ms": 300.44,
+        "mean_ms": 238.56,
+        "batch_size": 16
+      },
+      "server_metrics": {
+        "uptime_seconds": 7.91,
+        "requests_total": 312,
+        "errors_total": 0,
+        "queries_total": 462,
+        "requests_by_endpoint": {
+          "/v1/search:200": 302,
+          "/v1/search/batch:200": 10
+        },
+        "latency_ms": {
+          "p50_ms": 0.273,
+          "p95_ms": 27.453,
+          "p99_ms": 276.859,
+          "mean_ms": 15.51
+        },
+        "encode_latency_ms": {
+          "p50_ms": 0.01,
+          "p95_ms": 27.243,
+          "p99_ms": 275.605,
+          "mean_ms": 15.33
+        },
+        "cache": {
+          "hits": 160,
+          "misses": 303,
+          "hit_rate": 0.3456,
+          "size": 303,
+          "max_size": 2048
+        },
+        "index": {
+          "model": "ViT-B-32-quickgelu",
+          "pretrained": "openai",
+          "dimension": 512,
+          "frames": 596,
+          "shots": 121,
+          "duration_s": 595.0,
+          "has_bm25": false,
+          "encoder_backend": "pytorch"
+        }
+      }
+    },
+    {
+      "backend": "onnx",
+      "ready_info": {
+        "ready": true,
+        "encoder_backend": "onnx",
+        "embedding_dim": 512,
+        "probe_l2_norm": 1.0,
+        "indexed_frames": 596,
+        "indexed_shots": 121,
+        "has_bm25": false
+      },
+      "cold_c1": {
+        "queries": 60,
+        "requests": 60,
+        "elapsed_s": 0.558,
+        "qps": 107.52,
+        "p50_ms": 9.1,
+        "p95_ms": 9.63,
+        "p99_ms": 11.6,
+        "mean_ms": 9.25
+      },
+      "cold_c4": {
+        "queries": 60,
+        "requests": 60,
+        "elapsed_s": 0.32,
+        "qps": 187.48,
+        "p50_ms": 19.98,
+        "p95_ms": 25.4,
+        "p99_ms": 28.89,
+        "mean_ms": 20.87
+      },
+      "warm_c4": {
+        "queries": 160,
+        "requests": 160,
+        "elapsed_s": 0.179,
+        "qps": 891.84,
+        "p50_ms": 3.84,
+        "p95_ms": 10.56,
+        "p99_ms": 13.68,
+        "mean_ms": 4.42
+      },
+      "batch_cold": {
+        "queries": 160,
+        "requests": 10,
+        "elapsed_s": 2.311,
+        "qps": 69.22,
+        "p50_ms": 232.88,
+        "p95_ms": 290.24,
+        "p99_ms": 305.7,
+        "mean_ms": 230.89,
+        "batch_size": 16
+      },
+      "server_metrics": {
+        "uptime_seconds": 6.23,
+        "requests_total": 312,
+        "errors_total": 0,
+        "queries_total": 462,
+        "requests_by_endpoint": {
+          "/v1/search:200": 302,
+          "/v1/search/batch:200": 10
+        },
+        "latency_ms": {
+          "p50_ms": 0.383,
+          "p95_ms": 19.496,
+          "p99_ms": 234.544,
+          "mean_ms": 12.775
+        },
+        "encode_latency_ms": {
+          "p50_ms": 0.026,
+          "p95_ms": 19.209,
+          "p99_ms": 231.623,
+          "mean_ms": 12.362
+        },
+        "cache": {
+          "hits": 160,
+          "misses": 303,
+          "hit_rate": 0.3456,
+          "size": 303,
+          "max_size": 2048
+        },
+        "index": {
+          "model": "ViT-B-32-quickgelu",
+          "pretrained": "openai",
+          "dimension": 512,
+          "frames": 596,
+          "shots": 121,
+          "duration_s": 595.0,
+          "has_bm25": false,
+          "encoder_backend": "onnx"
+        }
+      }
+    }
+  ]
+}

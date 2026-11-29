@@ -1,0 +1,14 @@
+.git
+.github
+.pytest_cache
+__pycache__
+*.pyc
+demo/.cache
+serving/.cache
+benchmarks/.cache
+data/raw
+data/derived
+dev_set/results
+docs
+openvid
+tests
