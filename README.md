@@ -101,6 +101,39 @@ pip install -r benchmarks/requirements.txt
 python -m benchmarks.encoder_export.run_benchmark --images 1000 --threads 4 --label my-machine
 ```
 
+## Bilingual retrieval on OpenVid-1M (937,954 clips)
+
+To evaluate Vietnamese and English retrieval beyond the small contest sets, [`openvid/`](openvid/README.md)
+trains a lightweight query head over a frozen multilingual BGE-M3 encoder with InfoNCE and
+cross-lingual consistency loss against all **937,954** embedded clips in
+[OpenVid-1M](https://huggingface.co/datasets/lance-format/openvid-lance) (split by source video to
+prevent clip leakage).
+
+**Caption-derived queries** (20,000 held-out English rows; 5,000 Vietnamese rows translated by an
+independent VinAI model never used during training):
+
+| Experiment | Recall@1 | Recall@10 | Median rank | Notes |
+|---|---:|---:|---:|---|
+| English — Ridge baseline | 0.4% | 2.9% | 2,604 | Linear regression |
+| English — Linear head, InfoNCE | 5.1% | 17.3% | 170 | Contrastive loss drives most gain |
+| **English — MLP head, InfoNCE** | **6.5%** | **23.7%** | **80** | 25.0% after near-duplicate removal |
+| Vietnamese — English-only head | — | 8.2% | 1,095 | 0.35 of English R@10 |
+| **Vietnamese — Bilingual + consistency** | — | **17.6%** | **134** | **0.77** of English (0.9 goal not met) |
+
+**Vision-written queries** (2,622 held-out queries written by Qwen2.5-VL-7B watching 4 frames per
+clip, searching all 937,954 clips for the exact clip):
+
+| Method | English R@1 | English R@10 | Vietnamese R@1 | Vietnamese R@10 | Median rank (en / vi) |
+|---|---:|---:|---:|---:|---:|
+| Video search, bilingual head | 8.9% | 27.8% | 5.3% | 19.0% | 56 / 177 |
+| Caption text search | 12.7% | 29.4% | 6.3% | 15.1% | 87 / 589 |
+| **Reciprocal rank fusion of both** | **14.9%** | **37.1%** | **8.1%** | **23.3%** | **31 / 124** |
+
+Fusion improves over either branch alone with non-overlapping 95% confidence intervals in both
+languages. `openvid/molab/stage3b_agent.py` adds query translation, BGE-reranker-v2-m3
+cross-encoder reranking and uncertainty-gated VLM frame verification. Full protocol and negative
+findings are in [`openvid/README.md`](openvid/README.md).
+
 ## How it works
 
 ```mermaid
@@ -134,23 +167,26 @@ against silent errors. Some decisions that came from measurement:
 make test
 ```
 
-The suite has 910 tests: 867 pass and 43 skip because they need contest files. Tests run against
+The suite has 995 tests: 952 pass and 43 skip because they need contest files. Tests run against
 a generated catalog with the same schema as the contest tables
 ([`scripts/make_synthetic_catalog.py`](scripts/make_synthetic_catalog.py)), so CI needs no private
-data. That catalog checks code behavior only; the scores above come from the real contest data.
+data. That catalog checks code behavior only; the scores above come from the real contest data
+and OpenVid-1M.
 
 ## Limitations
 
-- Result tables rest on small query sets of 17 to 20, so small differences are not meaningful.
+- Contest result tables rest on small query sets of 17 to 20, so small differences are not meaningful.
 - Frame-level localization is the weakest stage without visual review.
-- The full system cannot be run from this repository alone, because the contest data is excluded.
-- Most code comments and detailed reports are in Vietnamese.
+- The OpenVid-1M Vietnamese retrieval target (0.9 of English R@10) was not reached (0.77 on
+  caption queries, 0.63 on VLM-written queries).
+- The full contest system cannot be run from this repository alone, because the contest data is excluded.
+- Most code comments and detailed contest reports are in Vietnamese.
 
 ## Team
 
 | Member | Main areas |
 |---|---|
-| [Hoàng Công Lý](https://github.com/hoangcongly) | KIS pipeline, evaluation tooling, SigLIP2 integration, post-mortem, this public version |
+| [Hoàng Công Lý](https://github.com/hoangcongly) | KIS pipeline, evaluation tooling, SigLIP2 integration, post-mortem, ONNX/OpenVINO benchmark, OpenVid-1M bilingual retrieval, this portfolio version |
 | [Cts7426](https://github.com/Cts7426) | Search and indexing, Q&A hypotheses, release workflow |
 | Ngô Xuân Minh Hoàng | Slot allocator, debug UI and labeling, preflight checks |
 

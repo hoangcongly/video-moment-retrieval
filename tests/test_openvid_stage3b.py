@@ -124,6 +124,11 @@ def test_verification_only_changes_the_verified_top():
     assert stage.verified_ranks(item, 1, 0.0).tolist() == [2]
 
 
+def test_verification_with_single_top_and_nonzero_alpha_stays_finite():
+    item = _stage([[5.0, -5.0, 0.0]])
+    assert stage.verified_ranks(item, 1, 1.0).tolist() == [2]
+
+
 def test_choose_gate_takes_the_smallest_share_within_tolerance():
     item = {
         "targets": torch.tensor([6, 6, 6, 6]),

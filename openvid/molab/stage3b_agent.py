@@ -130,7 +130,8 @@ def verified_ranks(stage: dict, top: int, alpha: float):
     import torch
 
     prior = stage["scores"][:, :top]
-    normalized = (prior - prior.mean(1, keepdim=True)) / (prior.std(1, keepdim=True) + 1e-6)
+    std = prior.std(1, keepdim=True) if prior.shape[1] > 1 else torch.zeros_like(prior)
+    normalized = (prior - prior.mean(1, keepdim=True)) / (std + 1e-6)
     verify = stage["verify"][:, :top]
     ranks = resorted_ranks(stage["candidates"][:, :top], torch.nan_to_num(verify) + alpha * normalized, stage["targets"], stage["ranks"])
     return ranks.where(~verify.isnan().any(1), stage["ranks"])

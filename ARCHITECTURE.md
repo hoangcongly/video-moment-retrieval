@@ -36,6 +36,7 @@ flowchart LR
 | `dev_set/` | Scorer, tune and holdout tooling, and the promotion gate |
 | `demo/` | A small end-to-end path that needs no contest data or services |
 | `benchmarks/` | Encoder export and runtime comparison on open data |
+| `openvid/` | Bilingual InfoNCE query encoder, VLM query benchmark and reranking on OpenVid-1M |
 
 ## Search
 
